@@ -13,6 +13,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { useYear } from '../../contexts/YearContext';
 import { API_URL } from '../../config/api';
 import { calcularMontoPerdidasReales } from '../../utils/perdidas';
+import { hasValidAuth, getAuthHeader } from '../../utils/auth';
 import { 
   FiPlus,
   FiEdit3,
@@ -30,7 +31,8 @@ import {
   FiX,
   FiFileText,
   FiUpload,
-  FiEdit
+  FiEdit,
+  FiExternalLink
 } from 'react-icons/fi';
 
 interface Siniestro {
@@ -49,6 +51,7 @@ interface Siniestro {
   MontoRecuperado: number;
   CantidadDetalles: number;
   CantidadImplicados: number;
+  EnlaceGoogleDrive?: string;
 }
 
 interface TipoSiniestro {
@@ -109,6 +112,7 @@ interface NuevoSiniestro {
   idRealizo: number;
   perdidas: Perdida[];
   implicados: Implicado[];
+  enlaceGoogleDrive?: string;
   boletin?: {
     boletin?: string;
     rutaFoto?: string;
@@ -126,6 +130,7 @@ interface EditarSiniestro {
   idRealizo?: number;
   perdidas?: Perdida[];
   implicados?: Implicado[];
+  enlaceGoogleDrive?: string;
 }
 
 export default function SiniestrosPage() {
@@ -198,6 +203,7 @@ export default function SiniestrosPage() {
     finalizado: false,
     detalle: '',
     idRealizo: 1,
+    enlaceGoogleDrive: '',
     perdidas: [{
       idTipoPerdida: 0,
       monto: 0,
@@ -232,8 +238,7 @@ export default function SiniestrosPage() {
   }, [loading]);
 
   const checkAuth = () => {
-    const authData = localStorage.getItem('auth_credentials');
-    if (!authData) {
+    if (!hasValidAuth()) {
       router.push('/login');
       return false;
     }
@@ -241,20 +246,13 @@ export default function SiniestrosPage() {
   };
 
   const getAuthHeaders = () => {
-    const authData = localStorage.getItem('auth_credentials');
-    if (!authData) return null;
+    const authHeader = getAuthHeader();
+    if (!authHeader) return null;
     
-    try {
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
-      return {
-        'Authorization': `Basic ${basicAuth}`,
-        'Content-Type': 'application/json'
-      };
-    } catch (error) {
-      console.error('Error creating auth headers:', error);
-      return null;
-    }
+    return {
+      'Authorization': authHeader,
+      'Content-Type': 'application/json'
+    };
   };
 
   const loadData = async () => {
@@ -270,7 +268,7 @@ export default function SiniestrosPage() {
       console.log('📊 Cargando datos de siniestros...');
 
       // Cargar siniestros con timeout y filtro por año
-      const siniestrosResponse = await fetch(`http://localhost:8000/siniestros?anio=${selectedYear}`, {
+      const siniestrosResponse = await fetch(`${API_URL}/siniestros?anio=${selectedYear}`, {
         headers,
         signal: AbortSignal.timeout(5000) // Timeout de 5 segundos
       });
@@ -287,6 +285,7 @@ export default function SiniestrosPage() {
 
       const siniestrosData = await siniestrosResponse.json();
       // Ahora el backend ya envía fecha y hora por separado
+      console.log('🔍 Datos recibidos del backend:', siniestrosData.data?.slice(0, 2)); // Mostrar primeros 2 para debug
       setSiniestros(siniestrosData.data || []);
 
       // Cargar tipos de siniestro
@@ -343,27 +342,27 @@ export default function SiniestrosPage() {
 
       // Cargar todos los datos en paralelo
       const [tiposSiniestroRes, tiposPerdidaRes, sexosRes, rangosEdadRes, sucursalesRes, zonasRes] = await Promise.all([
-        fetch('http://localhost:8000/tiposiniestro', { 
+        fetch(`${API_URL}/tiposiniestro`, { 
           headers,
           signal: AbortSignal.timeout(5000) 
         }),
-        fetch('http://localhost:8000/tiposperdida', { 
+        fetch(`${API_URL}/tiposperdida`, { 
           headers,
           signal: AbortSignal.timeout(5000) 
         }),
-        fetch('http://localhost:8000/sexos', { 
+        fetch(`${API_URL}/sexos`, { 
           headers,
           signal: AbortSignal.timeout(5000) 
         }),
-        fetch('http://localhost:8000/rangosedad', { 
+        fetch(`${API_URL}/rangosedad`, { 
           headers,
           signal: AbortSignal.timeout(5000) 
         }),
-        fetch('http://localhost:8000/sucursales', { 
+        fetch(`${API_URL}/sucursales`, { 
           headers,
           signal: AbortSignal.timeout(5000) 
         }),
-        fetch('http://localhost:8000/zonas', { 
+        fetch(`${API_URL}/zonas`, { 
           headers,
           signal: AbortSignal.timeout(5000) 
         })
@@ -457,7 +456,7 @@ export default function SiniestrosPage() {
       const { 'Content-Type': _, ...headersWithoutContentType } = headers;
 
       const fotoResponse = await fetch(
-        `http://localhost:8000/siniestros/${idSiniestro}/foto/subir`,
+        `${API_URL}/siniestros/${idSiniestro}/foto/subir`,
         {
           method: 'POST',
           body: formDataFoto,
@@ -508,7 +507,7 @@ export default function SiniestrosPage() {
       
       console.log('Datos del siniestro:', siniestroData);
 
-      const response = await fetch('http://localhost:8000/siniestros', {
+      const response = await fetch(`${API_URL}/siniestros`, {
         method: 'POST',
         headers,
         body: JSON.stringify(siniestroData),
@@ -617,7 +616,7 @@ export default function SiniestrosPage() {
 
       console.log(`📝 Cargando siniestro ${siniestroId} para editar...`);
 
-      const response = await fetch(`http://localhost:8000/siniestros/${siniestroId}`, {
+      const response = await fetch(`${API_URL}/siniestros/${siniestroId}`, {
         headers,
         signal: AbortSignal.timeout(5000)
       });
@@ -646,6 +645,7 @@ export default function SiniestrosPage() {
         frustrado: siniestro.frustrado || false,
         finalizado: siniestro.finalizado || false,  // ✅ Agregar finalizado
         detalle: siniestro.detalle || '',  // ✅ Agregar detalle
+        enlaceGoogleDrive: siniestro.enlaceGoogleDrive || '',  // ✅ Agregar enlace de Google Drive
         perdidas: siniestro.perdidas?.map((p: any) => ({
           idDetalle: p.idDetalle, // ✅ Incluir ID para actualización
           idTipoPerdida: p.idTipoPerdida || 0,
@@ -690,7 +690,7 @@ export default function SiniestrosPage() {
 
       console.log(`👁️ Cargando detalle completo del siniestro ${siniestroId}...`);
 
-      const response = await fetch(`http://localhost:8000/siniestros/${siniestroId}`, {
+      const response = await fetch(`${API_URL}/siniestros/${siniestroId}`, {
         headers,
         signal: AbortSignal.timeout(5000)
       });
@@ -731,7 +731,7 @@ export default function SiniestrosPage() {
 
       console.log(`🗑️ Eliminando siniestro ${siniestroToDelete}...`);
 
-      const response = await fetch(`http://localhost:8000/siniestros/${siniestroToDelete}`, {
+      const response = await fetch(`${API_URL}/siniestros/${siniestroToDelete}`, {
         method: 'DELETE',
         headers,
         signal: AbortSignal.timeout(10000)
@@ -803,7 +803,7 @@ export default function SiniestrosPage() {
       
       console.log('Datos de actualización:', siniestroData);
 
-      const response = await fetch(`http://localhost:8000/siniestros/${editingSiniestroId}`, {
+      const response = await fetch(`${API_URL}/siniestros/${editingSiniestroId}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(siniestroData),
@@ -864,7 +864,7 @@ export default function SiniestrosPage() {
       const authHeaders = getAuthHeaders();
       console.log('🔑 Headers de autenticación:', authHeaders);
       
-      const response = await fetch(`http://localhost:8000/siniestros/${siniestroId}/boletin/pdf`, {
+      const response = await fetch(`${API_URL}/siniestros/${siniestroId}/boletin/pdf`, {
         method: 'GET',
         headers: authHeaders || undefined,
       });
@@ -1316,6 +1316,21 @@ export default function SiniestrosPage() {
                             <FiEye className="w-4 h-4" />
                           </button>
                           
+                          {/* Botón de Google Drive - Solo si existe el enlace */}
+                          {siniestro.EnlaceGoogleDrive && (
+                            <a 
+                              href={siniestro.EnlaceGoogleDrive}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-yellow-600 hover:text-yellow-900"
+                              title="Abrir carpeta de Google Drive"
+                              onClick={() => console.log('🔗 Abriendo enlace:', siniestro.EnlaceGoogleDrive)}
+                            >
+                              <FiExternalLink className="w-4 h-4" />
+                            </a>
+                          )}
+                          {!siniestro.EnlaceGoogleDrive && console.log('⚠️ Siniestro sin enlace:', siniestro.IdSiniestro)}
+                          
                           {/* Botón de Editar Boletín - Solo para tipos específicos */}
                           {['Asalto', 'Extorsion', 'Extorsión', 'Fardero', 'Farderos', 'Intrusion', 'Intrusión', 'Sospechoso', 'Sospechosos'].includes(siniestro.TipoSiniestro) && (
                             <button 
@@ -1535,6 +1550,22 @@ export default function SiniestrosPage() {
                       />
                       <p className="text-xs text-gray-500 mt-1">
                         Este campo es importante para el registro y análisis del siniestro.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Enlace a Google Drive (opcional)
+                      </label>
+                      <input
+                        type="url"
+                        value={nuevoSiniestro.enlaceGoogleDrive || ''}
+                        onChange={(e) => setNuevoSiniestro(prev => ({ ...prev, enlaceGoogleDrive: e.target.value }))}
+                        placeholder="https://drive.google.com/drive/folders/..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Enlace a la carpeta de Google Drive donde se almacenan videos y formularios del siniestro.
                       </p>
                     </div>
                   </div>
@@ -1926,6 +1957,22 @@ export default function SiniestrosPage() {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
                       />
                     </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Enlace a Google Drive (opcional)
+                      </label>
+                      <input
+                        type="url"
+                        value={editarSiniestro.enlaceGoogleDrive || ''}
+                        onChange={(e) => setEditarSiniestro(prev => ({ ...prev, enlaceGoogleDrive: e.target.value }))}
+                        placeholder="https://drive.google.com/drive/folders/..."
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Enlace a la carpeta de Google Drive donde se almacenan videos y formularios del siniestro.
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -2261,6 +2308,22 @@ export default function SiniestrosPage() {
                           ${siniestroDetalle.montoEstimado?.toLocaleString('es-ES', { minimumFractionDigits: 2 }) || '0.00'}
                         </span>
                       </div>
+                      {siniestroDetalle.enlaceGoogleDrive && (
+                        <div className="pt-3 border-t border-gray-200">
+                          <div className="flex items-center justify-between">
+                            <span className="font-medium text-gray-600">Google Drive:</span>
+                            <a 
+                              href={siniestroDetalle.enlaceGoogleDrive}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center space-x-2 px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-white rounded-lg transition-colors"
+                            >
+                              <FiExternalLink className="w-4 h-4" />
+                              <span className="text-sm font-medium">Ver Carpeta</span>
+                            </a>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

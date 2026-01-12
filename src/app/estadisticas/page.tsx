@@ -2,6 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import axios from 'axios';
+import { API_URL } from '../../config/api';
+import { getAuthHeader } from '../../utils/auth';
 import { 
   FiBarChart, 
   FiTrendingUp, 
@@ -49,14 +51,12 @@ interface EstadisticaPorZona {
 
 // Configurar axios
 const api = axios.create({
-  baseURL: 'http://localhost:8000',
+  baseURL: API_URL,
 });
 api.interceptors.request.use((config) => {
-  const authData = localStorage.getItem('auth_credentials');
-  if (authData) {
-    const { username, password } = JSON.parse(authData);
-    const basicAuth = btoa(`${username}:${password}`);
-    config.headers['Authorization'] = `Basic ${basicAuth}`;
+  const authHeader = getAuthHeader();
+  if (authHeader) {
+    config.headers['Authorization'] = authHeader;
   }
   return config;
 });

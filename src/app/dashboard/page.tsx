@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useYear } from '../../contexts/YearContext';
 import { API_URL } from '../../config/api';
+import { getUserData, hasValidAuth, getAuthHeader } from '../../utils/auth';
 import { 
   FiHome,
   FiFileText, 
@@ -95,22 +96,27 @@ export default function DashboardRealPage() {
   // Verificar autenticación al cargar
   useEffect(() => {
     const checkAuth = () => {
-      const authData = localStorage.getItem('auth_credentials');
-      const userData = localStorage.getItem('user_data');
+      console.log('🔍 Dashboard: Verificando auth...');
       
-      if (!authData || !userData) {
+      if (!hasValidAuth()) {
         console.log('❌ No hay datos de autenticación, redirigiendo...');
         router.push('/login');
         return false;
       }
       
       try {
-        const parsedUser = JSON.parse(userData);
-        setUser(parsedUser);
-        console.log('✅ Usuario autenticado:', parsedUser);
-        return true;
+        const parsedUser = getUserData();
+        if (parsedUser) {
+          setUser(parsedUser);
+          console.log('✅ Usuario autenticado en dashboard:', parsedUser);
+          return true;
+        } else {
+          console.log('❌ No se pudo obtener user data');
+          router.push('/login');
+          return false;
+        }
       } catch (error) {
-        console.error('Error parsing user data:', error);
+        console.error('Error getting user data:', error);
         router.push('/login');
         return false;
       }
@@ -122,20 +128,14 @@ export default function DashboardRealPage() {
   }, [router, selectedYear]);
 
   const getAuthHeaders = () => {
-    const authData = localStorage.getItem('auth_credentials');
-    if (!authData) return null;
+    // Usar apiFetch en lugar de construir headers manualmente
+    const authHeader = getAuthHeader();
+    if (!authHeader) return null;
     
-    try {
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
-      return {
-        'Authorization': `Basic ${basicAuth}`,
-        'Content-Type': 'application/json'
-      };
-    } catch (error) {
-      console.error('Error creating auth headers:', error);
-      return null;
-    }
+    return {
+      'Authorization': authHeader,
+      'Content-Type': 'application/json'
+    };
   };
 
   const loadDashboardData = async () => {

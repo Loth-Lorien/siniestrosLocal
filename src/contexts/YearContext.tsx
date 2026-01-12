@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { API_URL } from '../config/api';
+import { getAuthHeader } from '../utils/auth';
 
 interface YearContextType {
   selectedYear: number;
@@ -29,15 +30,12 @@ export function YearProvider({ children }: { children: ReactNode }) {
   const loadAvailableYears = async () => {
     try {
       setIsLoadingYears(true);
-      const authData = localStorage.getItem('auth_credentials');
-      if (!authData) return;
-
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
+      const authHeader = getAuthHeader();
+      if (!authHeader) return;
 
       const response = await fetch(`${API_URL}/siniestros/anios-disponibles`, {
         headers: {
-          'Authorization': `Basic ${basicAuth}`
+          'Authorization': authHeader
         }
       });
 

@@ -24,6 +24,7 @@ import {
   FiPhoneCall
 } from 'react-icons/fi';
 import ModalDetalleSiniestro from './ModalDetalleSiniestro';
+import { API_URL, apiFetch } from '../config/api';
 
 interface InformacionBasica {
   id_centro: string;
@@ -128,38 +129,22 @@ export default function ModalDetalleSucursal({ isOpen, onClose, idCentro }: Moda
   const [showSiniestroModal, setShowSiniestroModal] = useState(false);
   const [siniestroDetalle, setSiniestroDetalle] = useState<any>(null);
 
-  const getAuthHeaders = () => {
-    const authData = localStorage.getItem('auth_credentials');
-    if (!authData) return null;
-    try {
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
-      return {
-        'Authorization': `Basic ${basicAuth}`,
-        'Content-Type': 'application/json'
-      };
-    } catch (error) {
-      console.error('Error creating auth headers:', error);
-      return null;
-    }
-  };
-
   const loadDetalleSucursal = async () => {
     if (!idCentro) return;
     setLoading(true);
     setError(null);
     try {
-      const headers = getAuthHeaders();
-      if (!headers) {
-        throw new Error('No hay credenciales válidas');
-      }
-      const response = await fetch(`http://localhost:8000/sucursal_detalle/${idCentro}`, {
-        headers,
+      // Usar apiFetch que maneja automáticamente el refresh de tokens
+      const response = await apiFetch(`${API_URL}/sucursal_detalle/${idCentro}`, {
         signal: AbortSignal.timeout(10000)
       });
+      
       if (!response.ok) {
         if (response.status === 404) {
           throw new Error('Sucursal no encontrada');
+        }
+        if (response.status === 401) {
+          throw new Error('Sesión expirada. Por favor, inicia sesión nuevamente.');
         }
         throw new Error(`Error ${response.status}: ${response.statusText}`);
       }
@@ -197,12 +182,11 @@ export default function ModalDetalleSucursal({ isOpen, onClose, idCentro }: Moda
   const handleViewSiniestroDetail = async (id: number) => {
     try {
       setLoading(true);
-      const headers = getAuthHeaders();
-      if (!headers) return;
-      const response = await fetch(`http://localhost:8000/siniestros/${id}`, {
-        headers,
+      // Usar apiFetch que maneja automáticamente el refresh de tokens
+      const response = await apiFetch(`${API_URL}/siniestros/${id}`, {
         signal: AbortSignal.timeout(5000)
       });
+      
       if (!response.ok) {
         throw new Error(`Error cargando detalle: ${response.status}`);
       }

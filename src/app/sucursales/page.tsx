@@ -10,7 +10,8 @@ import TableSkeleton from '../../components/TableSkeleton';
 import ExportButton from '../../components/ExportButton';
 import { calcularMontoPerdidasReales } from '../../utils/perdidas';
 import { useYear } from '../../contexts/YearContext';
-import { API_URL } from '../../config/api';
+import { API_URL, apiFetch } from '../../config/api';
+import { hasValidAuth, getAuthHeader } from '../../utils/auth';
 import { 
   FiMapPin, 
   FiRefreshCw,
@@ -140,6 +141,7 @@ export default function SucursalesPage() {
   // Listas para agenda de emergencia
   const [estados, setEstados] = useState<Estado[]>([]);
   const [municipios, setMunicipios] = useState<Municipio[]>([]);
+  const [municipiosFiltrados, setMunicipiosFiltrados] = useState<Municipio[]>([]);
   const [tiposServicio, setTiposServicio] = useState<TipoServicioEmergencia[]>([]);
   const [agendasEmergencia, setAgendasEmergencia] = useState<AgendaEmergencia[]>([]);
   const [nuevaAgenda, setNuevaAgenda] = useState<AgendaEmergencia>({
@@ -184,24 +186,73 @@ export default function SucursalesPage() {
     loadData();
   }, [selectedYear]);
 
+  // Efecto para filtrar municipios cuando cambia el estado seleccionado
+  useEffect(() => {
+    const cargarMunicipiosPorEstado = async () => {
+      console.log('🔍 useEffect ejecutado. Estado seleccionado:', nuevaAgenda.IdEstado);
+      
+      if (nuevaAgenda.IdEstado && nuevaAgenda.IdEstado !== 0) {
+        try {
+          const headers = getAuthHeaders();
+          if (!headers) {
+            console.error('❌ No se pudieron obtener headers de autenticación');
+            return;
+          }
+
+          const url = `${API_URL}/municipios/estado/${nuevaAgenda.IdEstado}`;
+          console.log('📡 Llamando a:', url);
+          
+          const response = await fetch(url, { headers });
+
+          console.log('📨 Respuesta recibida. Status:', response.status);
+
+          if (response.ok) {
+            const data = await response.json();
+            console.log('✅ Municipios recibidos:', data.length, 'municipios');
+            console.log('📋 Datos:', data);
+            setMunicipiosFiltrados(data);
+            
+            // Resetear el municipio seleccionado si no está en la lista filtrada
+            if (nuevaAgenda.IdMunicipio !== 0) {
+              const municipioExiste = data.some((m: Municipio) => m.idMunicipios === nuevaAgenda.IdMunicipio);
+              if (!municipioExiste) {
+                console.log('⚠️ El municipio seleccionado no existe en el nuevo estado, reseteando...');
+                setNuevaAgenda(prev => ({ ...prev, IdMunicipio: 0 }));
+              }
+            }
+          } else {
+            console.error('❌ Error al cargar municipios filtrados. Status:', response.status);
+            const errorText = await response.text();
+            console.error('Error:', errorText);
+            setMunicipiosFiltrados([]);
+          }
+        } catch (error) {
+          console.error('💥 Error en catch:', error);
+          setMunicipiosFiltrados([]);
+        }
+      } else {
+        console.log('ℹ️ No hay estado seleccionado, usando todos los municipios');
+        // Si no hay estado seleccionado, limpiar la lista
+        setMunicipiosFiltrados([]);
+      }
+    };
+
+    cargarMunicipiosPorEstado();
+  }, [nuevaAgenda.IdEstado]);
+
   const getAuthHeaders = () => {
-    const authData = localStorage.getItem('auth_credentials');
-    if (!authData) {
-      console.warn('⚠️ No se encontraron credenciales');
+    const authHeader = getAuthHeader();
+    if (!authHeader) {
+      console.error('❌ No hay credenciales de autenticación disponibles');
+      // Redirigir a login si no hay auth
+      router.push('/login');
       return null;
     }
     
-    try {
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
-      return {
-        'Authorization': `Basic ${basicAuth}`,
-        'Content-Type': 'application/json'
-      };
-    } catch (error) {
-      console.error('Error creating auth headers:', error);
-      return null;
-    }
+    return {
+      'Authorization': authHeader,
+      'Content-Type': 'application/json'
+    };
   };
 
   const loadData = async () => {
@@ -209,32 +260,21 @@ export default function SucursalesPage() {
     setError(null);
     
     try {
-      const headers = getAuthHeaders();
-      if (!headers) {
-        console.error('❌ No se pudieron obtener los headers de autenticación');
-        setError('Error de autenticación. Por favor, recarga la página.');
-        setLoading(false);
-        return;
-      }
-
       console.log('🏢 Cargando datos de sucursales...');
-      console.log('🔑 Headers generados correctamente');
       console.log(`📅 Filtrando por año: ${selectedYear}`);
 
-      // Cargar sucursales con timeout
-      const sucursalesResponse = await fetch(`http://localhost:8000/vista_sucursales?anio=${selectedYear}`, {
-        headers,
-        signal: AbortSignal.timeout(10000) // Aumentado a 10 segundos
+      // Usar apiFetch que maneja automáticamente el refresh de tokens
+      const sucursalesResponse = await apiFetch(`${API_URL}/vista_sucursales?anio=${selectedYear}`, {
+        signal: AbortSignal.timeout(10000)
       });
 
       console.log('📡 Respuesta recibida:', sucursalesResponse.status, sucursalesResponse.statusText);
 
       if (!sucursalesResponse.ok) {
         if (sucursalesResponse.status === 401) {
-          console.error('🔐 Error 401: Credenciales inválidas o expiradas');
-          setError('Error de autenticación. Por favor, cierra sesión y vuelve a iniciar sesión.');
-          // No eliminamos las credenciales aquí, dejamos que ProtectedRoute lo maneje
-          setLoading(false);
+          console.error('🔐 Error 401: Sesión expirada');
+          setError('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+          setTimeout(() => router.push('/login'), 2000);
           return;
         }
         throw new Error(`Error cargando sucursales: ${sucursalesResponse.status}`);
@@ -300,7 +340,7 @@ export default function SucursalesPage() {
       }
 
       // Cargar datos detallados de la sucursal
-      const sucursalResponse = await fetch(`http://localhost:8000/sucursales/${idCentro}`, {
+      const sucursalResponse = await fetch(`${API_URL}/sucursales/${idCentro}`, {
         headers
       });
 
@@ -314,7 +354,7 @@ export default function SucursalesPage() {
 
       // Cargar horario de la sucursal
       try {
-        const horarioResponse = await fetch(`http://localhost:8000/horariosucursal/${idCentro}`, {
+        const horarioResponse = await fetch(`${API_URL}/horariosucursal/${idCentro}`, {
           headers
         });
 
@@ -345,9 +385,9 @@ export default function SucursalesPage() {
       // Cargar opciones para agenda de emergencia
       try {
         const [estadosRes, municipiosRes, tiposServicioRes] = await Promise.all([
-          fetch('http://localhost:8000/estados', { headers }),
-          fetch('http://localhost:8000/municipios', { headers }),
-          fetch('http://localhost:8000/tiposservicioemergencia', { headers })
+          fetch(`${API_URL}/estados`, { headers }),
+          fetch(`${API_URL}/municipios`, { headers }),
+          fetch(`${API_URL}/tiposservicioemergencia`, { headers })
         ]);
 
         if (estadosRes.ok) {
@@ -370,7 +410,7 @@ export default function SucursalesPage() {
       try {
         console.log(`🔍 Buscando agendas para Estado: ${sucursalData.IdEstado}, Municipio: ${sucursalData.IdMunicipio}`);
         const agendasResponse = await fetch(
-          `http://localhost:8000/agendaemergencia/sucursal/${sucursalData.IdEstado}/${sucursalData.IdMunicipio}`,
+          `${API_URL}/agendaemergencia/sucursal/${sucursalData.IdEstado}/${sucursalData.IdMunicipio}`,
           { headers }
         );
 
@@ -390,7 +430,7 @@ export default function SucursalesPage() {
 
       // Cargar cargos para el combobox
       try {
-        const cargosResponse = await fetch('http://localhost:8000/cargos', { headers });
+        const cargosResponse = await fetch(`${API_URL}/cargos`, { headers });
         if (cargosResponse.ok) {
           const cargosData = await cargosResponse.json();
           setCargos(cargosData);
@@ -401,7 +441,7 @@ export default function SucursalesPage() {
 
       // Cargar personal operaciones disponible
       try {
-        const personalResponse = await fetch('http://localhost:8000/personaloperaciones', { headers });
+        const personalResponse = await fetch(`${API_URL}/personaloperaciones`, { headers });
         if (personalResponse.ok) {
           const personalData = await personalResponse.json();
           setPersonalOperaciones(personalData);
@@ -413,7 +453,7 @@ export default function SucursalesPage() {
       // Cargar personal asignado a esta sucursal
       try {
         const personalAsignadoResponse = await fetch(
-          `http://localhost:8000/personaloperaciones/sucursal/${idCentro}`,
+          `${API_URL}/personaloperaciones/sucursal/${idCentro}`,
           { headers }
         );
         if (personalAsignadoResponse.ok) {
@@ -446,7 +486,7 @@ export default function SucursalesPage() {
       }
 
       // Guardar datos de la sucursal
-      const sucursalResponse = await fetch(`http://localhost:8000/sucursales/${sucursalEditar.IdCentro}`, {
+      const sucursalResponse = await fetch(`${API_URL}/sucursales/${sucursalEditar.IdCentro}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify({
@@ -465,8 +505,8 @@ export default function SucursalesPage() {
       if (horarioEditar) {
         const horarioMethod = horarioEditar.idHorarioSucursal ? 'PUT' : 'POST';
         const horarioUrl = horarioEditar.idHorarioSucursal 
-          ? `http://localhost:8000/horariosucursal/${horarioEditar.idHorarioSucursal}`
-          : `http://localhost:8000/horariosucursal`;
+          ? `${API_URL}/horariosucursal/${horarioEditar.idHorarioSucursal}`
+          : `${API_URL}/horariosucursal`;
 
         const horarioResponse = await fetch(horarioUrl, {
           method: horarioMethod,
@@ -522,7 +562,7 @@ export default function SucursalesPage() {
         'Content-Type': 'application/json'
       };
 
-      const response = await fetch('http://localhost:8000/agendaemergencia', {
+      const response = await fetch(`${API_URL}/agendaemergencia`, {
         method: 'POST',
         headers,
         body: JSON.stringify(nuevaAgenda)
@@ -535,7 +575,7 @@ export default function SucursalesPage() {
       // Recargar las agendas
       if (sucursalEditar) {
         const agendasResponse = await fetch(
-          `http://localhost:8000/agendaemergencia/sucursal/${sucursalEditar.IdEstado}/${sucursalEditar.IdMunicipio}`,
+          `${API_URL}/agendaemergencia/sucursal/${sucursalEditar.IdEstado}/${sucursalEditar.IdMunicipio}`,
           { headers }
         );
         if (agendasResponse.ok) {
@@ -580,7 +620,7 @@ export default function SucursalesPage() {
         'Content-Type': 'application/json'
       };
 
-      const response = await fetch(`http://localhost:8000/agendaemergencia/${idAgenda}`, {
+      const response = await fetch(`${API_URL}/agendaemergencia/${idAgenda}`, {
         method: 'DELETE',
         headers
       });
@@ -592,7 +632,7 @@ export default function SucursalesPage() {
       // Recargar las agendas
       if (sucursalEditar) {
         const agendasResponse = await fetch(
-          `http://localhost:8000/agendaemergencia/sucursal/${sucursalEditar.IdEstado}/${sucursalEditar.IdMunicipio}`,
+          `${API_URL}/agendaemergencia/sucursal/${sucursalEditar.IdEstado}/${sucursalEditar.IdMunicipio}`,
           { headers }
         );
         if (agendasResponse.ok) {
@@ -633,7 +673,7 @@ export default function SucursalesPage() {
       };
 
       // Crear personal
-      const response = await fetch('http://localhost:8000/personaloperaciones', {
+      const response = await fetch(`${API_URL}/personaloperaciones`, {
         method: 'POST',
         headers,
         body: JSON.stringify(nuevoPersonal)
@@ -647,7 +687,7 @@ export default function SucursalesPage() {
 
       // Asignar automáticamente a la sucursal actual
       if (sucursalEditar) {
-        await fetch('http://localhost:8000/personalsucursales/asignar', {
+        await fetch(`${API_URL}/personalsucursales/asignar`, {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -660,7 +700,7 @@ export default function SucursalesPage() {
       // Recargar personal asignado
       if (sucursalEditar) {
         const personalAsignadoResponse = await fetch(
-          `http://localhost:8000/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
+          `${API_URL}/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
           { headers }
         );
         if (personalAsignadoResponse.ok) {
@@ -705,7 +745,7 @@ export default function SucursalesPage() {
         'Content-Type': 'application/json'
       };
 
-      const response = await fetch('http://localhost:8000/personalsucursales/asignar', {
+      const response = await fetch(`${API_URL}/personalsucursales/asignar`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -721,7 +761,7 @@ export default function SucursalesPage() {
 
       // Recargar personal asignado
       const personalAsignadoResponse = await fetch(
-        `http://localhost:8000/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
+        `${API_URL}/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
         { headers }
       );
       if (personalAsignadoResponse.ok) {
@@ -759,7 +799,7 @@ export default function SucursalesPage() {
       if (!sucursalEditar) return;
 
       const response = await fetch(
-        `http://localhost:8000/personalsucursales/desasignar/${sucursalEditar.IdCentro}/${idPersonal}`,
+        `${API_URL}/personalsucursales/desasignar/${sucursalEditar.IdCentro}/${idPersonal}`,
         {
           method: 'DELETE',
           headers
@@ -772,7 +812,7 @@ export default function SucursalesPage() {
 
       // Recargar personal asignado
       const personalAsignadoResponse = await fetch(
-        `http://localhost:8000/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
+        `${API_URL}/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
         { headers }
       );
       if (personalAsignadoResponse.ok) {
@@ -814,7 +854,7 @@ export default function SucursalesPage() {
         'Content-Type': 'application/json'
       };
 
-      const response = await fetch(`http://localhost:8000/personaloperaciones/${editandoPersonal.idPersonalOperaciones}`, {
+      const response = await fetch(`${API_URL}/personaloperaciones/${editandoPersonal.idPersonalOperaciones}`, {
         method: 'PUT',
         headers,
         body: JSON.stringify(editandoPersonal)
@@ -827,7 +867,7 @@ export default function SucursalesPage() {
       // Recargar personal asignado
       if (sucursalEditar) {
         const personalAsignadoResponse = await fetch(
-          `http://localhost:8000/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
+          `${API_URL}/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
           { headers }
         );
         if (personalAsignadoResponse.ok) {
@@ -837,7 +877,7 @@ export default function SucursalesPage() {
       }
 
       // Recargar lista completa de personal
-      const personalResponse = await fetch('http://localhost:8000/personaloperaciones', { headers });
+      const personalResponse = await fetch(`${API_URL}/personaloperaciones`, { headers });
       if (personalResponse.ok) {
         const personalData = await personalResponse.json();
         setPersonalOperaciones(personalData);
@@ -887,7 +927,7 @@ export default function SucursalesPage() {
       // Asignar a cada sucursal seleccionada
       for (const idCentro of sucursalesSeleccionadas) {
         try {
-          const response = await fetch('http://localhost:8000/personalsucursales/asignar', {
+          const response = await fetch(`${API_URL}/personalsucursales/asignar`, {
             method: 'POST',
             headers,
             body: JSON.stringify({
@@ -927,7 +967,7 @@ export default function SucursalesPage() {
       // Recargar personal asignado si estamos en una sucursal
       if (sucursalEditar) {
         const personalAsignadoResponse = await fetch(
-          `http://localhost:8000/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
+          `${API_URL}/personaloperaciones/sucursal/${sucursalEditar.IdCentro}`,
           { headers }
         );
         if (personalAsignadoResponse.ok) {
@@ -971,26 +1011,19 @@ export default function SucursalesPage() {
 
   const handleVerUbicacion = async (idCentro: string) => {
     try {
-      const authData = localStorage.getItem('auth_credentials');
-      if (!authData) {
-        alert('Error de autenticación. Por favor, recarga la página.');
-        return;
-      }
-
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
-
-      const response = await fetch(`http://localhost:8000/sucursal_ubicacion/${idCentro}`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Basic ${basicAuth}`,
-          'Content-Type': 'application/json'
-        }
+      // Usar apiFetch que maneja automáticamente el refresh de tokens
+      const response = await apiFetch(`${API_URL}/sucursal_ubicacion/${idCentro}`, {
+        method: 'GET'
       });
 
       if (!response.ok) {
         if (response.status === 404) {
           alert('No se encontró información de ubicación para esta sucursal');
+          return;
+        }
+        if (response.status === 401) {
+          alert('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+          router.push('/login');
           return;
         }
         throw new Error('Error al obtener información de ubicación');
@@ -1795,7 +1828,7 @@ export default function SucursalesPage() {
                           Estado de la Sucursal
                         </label>
                         <select
-                          value={sucursalEditar?.estado || 1}
+                          value={sucursalEditar?.estado ?? 1}
                           onChange={(e) => setSucursalEditar(prev => prev ? {...prev, estado: parseInt(e.target.value)} : null)}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
                         >
@@ -1904,7 +1937,14 @@ export default function SucursalesPage() {
                           </label>
                           <select
                             value={nuevaAgenda.IdEstado}
-                            onChange={(e) => setNuevaAgenda(prev => ({...prev, IdEstado: parseInt(e.target.value)}))}
+                            onChange={(e) => {
+                              const nuevoEstado = parseInt(e.target.value);
+                              setNuevaAgenda(prev => ({
+                                ...prev, 
+                                IdEstado: nuevoEstado,
+                                IdMunicipio: 0 // Resetear municipio al cambiar estado
+                              }));
+                            }}
                             className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
                           >
                             <option value={0}>Seleccione un estado</option>
@@ -1918,15 +1958,30 @@ export default function SucursalesPage() {
 
                         <div>
                           <label className="block text-xs font-medium text-gray-700 mb-1">
-                            Municipio *
+                            Municipio * {nuevaAgenda.IdEstado !== 0 && (
+                              <span className="text-gray-500 text-xs">
+                                ({municipiosFiltrados.length} disponibles)
+                              </span>
+                            )}
                           </label>
                           <select
                             value={nuevaAgenda.IdMunicipio}
-                            onChange={(e) => setNuevaAgenda(prev => ({...prev, IdMunicipio: parseInt(e.target.value)}))}
-                            className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+                            onChange={(e) => {
+                              const valor = parseInt(e.target.value);
+                              console.log('🏘️ Municipio seleccionado:', valor);
+                              setNuevaAgenda(prev => ({...prev, IdMunicipio: valor}));
+                            }}
+                            disabled={!nuevaAgenda.IdEstado || nuevaAgenda.IdEstado === 0}
+                            className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 disabled:bg-gray-100 disabled:cursor-not-allowed"
                           >
-                            <option value={0}>Seleccione un municipio</option>
-                            {municipios.map((municipio) => (
+                            <option value={0}>
+                              {!nuevaAgenda.IdEstado || nuevaAgenda.IdEstado === 0 
+                                ? 'Primero seleccione un estado' 
+                                : municipiosFiltrados.length === 0
+                                  ? 'No hay municipios disponibles'
+                                  : 'Seleccione un municipio'}
+                            </option>
+                            {municipiosFiltrados.map((municipio) => (
                               <option key={municipio.idMunicipios} value={municipio.idMunicipios}>
                                 {municipio.Municipio}
                               </option>

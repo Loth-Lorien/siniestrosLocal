@@ -52,20 +52,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const timestamp = new Date().toLocaleTimeString();
     console.log(`🔍 [${timestamp}] AuthContext: checkAuth ejecutándose...`);
     try {
-      // Obtener datos directamente de localStorage (no usar getCurrentUser que es async)
+      // Obtener datos directamente de localStorage
       const userDataStr = localStorage.getItem('user_data');
-      const credentials = localStorage.getItem('auth_credentials');
+      const accessToken = localStorage.getItem('access_token');
+      const credentials = localStorage.getItem('auth_credentials'); // Legacy support
       
       console.log(`📊 [${timestamp}] AuthContext: userData from localStorage:`, userDataStr);
-      console.log(`🔑 [${timestamp}] AuthContext: credentials from localStorage:`, credentials ? 'exists' : 'not found');
+      console.log(`🔑 [${timestamp}] AuthContext: accessToken:`, accessToken ? 'exists' : 'not found');
+      console.log(`🔑 [${timestamp}] AuthContext: credentials (legacy):`, credentials ? 'exists' : 'not found');
       
-      if (userDataStr && credentials) {
+      // Aceptar JWT (access_token) o credenciales legacy
+      if (userDataStr && (accessToken || credentials)) {
         const userData = JSON.parse(userDataStr);
         console.log(`✅ [${timestamp}] AuthContext: Usuario válido encontrado, estableciendo estado:`, userData);
         setUser(userData);
       } else {
         console.log(`❌ [${timestamp}] AuthContext: No se encontró usuario válido, limpiando estado`);
-        console.log(`🧹 [${timestamp}] AuthContext: Razón - userData: ${!!userDataStr}, credentials: ${!!credentials}`);
+        console.log(`🧹 [${timestamp}] AuthContext: Razón - userData: ${!!userDataStr}, accessToken: ${!!accessToken}, credentials: ${!!credentials}`);
         setUser(null);
       }
     } catch (error) {
@@ -101,8 +104,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const logout = () => {
     console.log('🔴 AuthContext: Ejecutando logout...');
     
-    // Limpiar TODOS los datos de autenticación
-    localStorage.removeItem('auth_credentials');
+    // Limpiar TODOS los datos de autenticación (JWT y legacy)
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    localStorage.removeItem('auth_credentials'); // Legacy
     localStorage.removeItem('user_data');
     localStorage.removeItem('auth'); // Para compatibilidad con el servicio antiguo
     
@@ -119,12 +124,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const restoreAuth = () => {
       console.log('🔍 AuthContext: Restaurando auth desde localStorage...');
       
-      const credentials = localStorage.getItem('auth_credentials');
+      const accessToken = localStorage.getItem('access_token');
+      const credentials = localStorage.getItem('auth_credentials'); // Legacy
       const userData = localStorage.getItem('user_data');
       
-      console.log(`📊 AuthContext: Datos encontrados - credentials: ${!!credentials}, userData: ${!!userData}`);
+      console.log(`📊 AuthContext: Datos encontrados - accessToken: ${!!accessToken}, credentials: ${!!credentials}, userData: ${!!userData}`);
       
-      if (credentials && userData) {
+      // Aceptar JWT o credenciales legacy
+      if ((accessToken || credentials) && userData) {
         try {
           const parsedUser = JSON.parse(userData);
           console.log('✅ AuthContext: Usuario restaurado:', parsedUser);

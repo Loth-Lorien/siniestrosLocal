@@ -1,7 +1,7 @@
 // Configuración de Axios para la API
 import axios from 'axios';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '${API_URL}';
 
 // Instancia de axios configurada
 export const apiClient = axios.create({

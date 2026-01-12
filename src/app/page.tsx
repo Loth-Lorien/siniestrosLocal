@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { API_URL } from '../config/api';
 import { 
   FiDatabase,
   FiCheckCircle,
@@ -23,7 +24,7 @@ export default function Home() {
 
   const checkBackendStatus = async () => {
     try {
-      const response = await fetch('http://localhost:8000/', { method: 'GET' });
+      const response = await fetch(`${API_URL}/`, { method: 'GET' });
       setBackendStatus(response.ok ? 'connected' : 'disconnected');
     } catch (error) {
       setBackendStatus('disconnected');

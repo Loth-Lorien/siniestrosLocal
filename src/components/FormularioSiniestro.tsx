@@ -3,8 +3,10 @@
 import { useState, useEffect } from 'react';
 import { FiCalendar, FiClock, FiSave, FiX, FiAlertCircle, FiCheck } from 'react-icons/fi';
 import { CrearSiniestro, ActualizarSiniestro, TipoSiniestro, Sucursal, Usuario } from '../types/api';
-import { tiposService, siniestrosService } from '../lib/services';
+import { siniestrosService, maestrosService, sucursalesService } from '../lib/services';
 import LoadingButton from './LoadingButton';
+import { API_URL } from '../config/api';
+import { getAuthHeader } from '../utils/auth';
 
 interface FormularioSiniestroProps {
   modo: 'crear' | 'editar';
@@ -52,11 +54,11 @@ export default function FormularioSiniestro({ modo, siniestro, onSave, onCancel 
         setLoading(true);
         
         const [tiposResp, sucursalesResp, perdidasResp, sexosResp, rangosResp] = await Promise.all([
-          tiposService.getTiposSiniestro(),
-          tiposService.getSucursales(),
-          tiposService.getTiposPerdida(),
-          tiposService.getSexos(),
-          tiposService.getRangosEdad()
+          maestrosService.getTiposSiniestro(),
+          sucursalesService.getAll(),
+          maestrosService.getTiposPerdida(),
+          maestrosService.getSexos(),
+          maestrosService.getRangosEdad()
         ]);
 
         setTiposSiniestro(tiposResp);
@@ -255,7 +257,7 @@ export default function FormularioSiniestro({ modo, siniestro, onSave, onCancel 
       if (modo === 'crear') {
         // Crear nuevo siniestro
         console.log('📤 Creando siniestro...');
-        const respuesta = await siniestrosService.crearSiniestro(data as CrearSiniestro);
+        const respuesta = await siniestrosService.create(data as CrearSiniestro);
         
         if (!respuesta.estatus) {
           throw new Error(respuesta.mensaje || 'Error al crear siniestro');
@@ -312,26 +314,19 @@ export default function FormularioSiniestro({ modo, siniestro, onSave, onCancel 
       const formDataFoto = new FormData();
       formDataFoto.append('file', fotoSeleccionada!);
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      console.log('🌐 API URL:', apiUrl);
+      console.log('🌐 API URL:', API_URL);
       
-      const authCredentials = localStorage.getItem('auth_credentials');
+      const authHeader = getAuthHeader();
       let headers: any = {};
       
-      if (authCredentials) {
-        try {
-          const { username, password } = JSON.parse(authCredentials);
-          const basicAuth = btoa(`${username}:${password}`);
-          headers.Authorization = `Basic ${basicAuth}`;
-          console.log('🔐 Autenticación configurada');
-        } catch (parseError) {
-          console.error('❌ Error parsing auth credentials:', parseError);
-        }
+      if (authHeader) {
+        headers.Authorization = authHeader;
+        console.log('🔐 Autenticación JWT/Basic configurada');
       } else {
         console.warn('⚠️ No hay credenciales de autenticación');
       }
 
-      const url = `${apiUrl}/siniestros/${idSiniestro}/foto/subir`;
+      const url = `${API_URL}/siniestros/${idSiniestro}/foto/subir`;
       console.log('📤 Enviando a:', url);
 
       const fotoResponse = await fetch(url, {

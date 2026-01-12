@@ -35,16 +35,19 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     let redirectTimer: NodeJS.Timeout | null = null;
 
     if (!isLoading && !isAuthenticated) {
+      // Verificar AMBOS sistemas de autenticación: JWT y legacy
+      const hasAccessToken = localStorage.getItem('access_token');
       const hasCredentials = localStorage.getItem('auth_credentials');
       const hasUserData = localStorage.getItem('user_data');
       
       console.log('⚠️ ProtectedRoute: Usuario no autenticado. Verificando localStorage...', {
+        hasAccessToken: !!hasAccessToken,
         hasCredentials: !!hasCredentials,
         hasUserData: !!hasUserData
       });
 
-      // Solo redirigir si NO hay datos en localStorage tampoco
-      if (!hasCredentials && !hasUserData) {
+      // Solo redirigir si NO hay datos en localStorage tampoco (ni JWT ni legacy)
+      if (!hasAccessToken && !hasCredentials && !hasUserData) {
         console.log('⏰ ProtectedRoute: No hay datos de autenticación. Redirigiendo en 5 segundos...');
         
         redirectTimer = setTimeout(() => {
@@ -52,7 +55,7 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
           router.push('/login');
         }, 5000); // 5 segundos de gracia
       } else {
-        console.log('🔄 ProtectedRoute: Hay datos en localStorage, esperando sincronización...');
+        console.log('🔄 ProtectedRoute: Hay datos en localStorage (JWT o legacy), esperando sincronización...');
       }
     }
 
@@ -76,12 +79,13 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   }
 
   if (!isAuthenticated && !isLoading) {
-    // Verificar si hay credenciales en localStorage antes de mostrar "no autorizado"
+    // Verificar si hay credenciales JWT o legacy en localStorage antes de mostrar "no autorizado"
+    const hasAccessToken = typeof window !== 'undefined' && localStorage.getItem('access_token');
     const hasCredentials = typeof window !== 'undefined' && localStorage.getItem('auth_credentials');
     const hasUserData = typeof window !== 'undefined' && localStorage.getItem('user_data');
     
-    // Si hay datos en localStorage, dar más tiempo para que se sincronice
-    if (hasCredentials && hasUserData) {
+    // Si hay datos en localStorage (JWT o legacy), dar más tiempo para que se sincronice
+    if ((hasAccessToken || hasCredentials) && hasUserData) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50">
           <div className="text-center">

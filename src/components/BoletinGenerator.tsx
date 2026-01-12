@@ -14,6 +14,8 @@
 import { useState, useEffect } from "react";
 import { FiX, FiUpload, FiFileText, FiImage, FiCheckCircle, FiAlertCircle } from "react-icons/fi";
 import { useToast } from "@/contexts/ToastContext";
+import { API_URL } from '../config/api';
+import { getAuthHeader } from '../utils/auth';
 
 interface BoletinGeneratorProps {
   idSiniestro: number;
@@ -56,10 +58,9 @@ export default function BoletinGenerator({
       try {
         setCargandoDatos(true);
         const headers = getAuthHeaders();
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
         const response = await fetch(
-          `${apiUrl}/siniestros/${idSiniestro}/boletin`,
+          `${API_URL}/siniestros/${idSiniestro}/boletin`,
           {
             method: 'GET',
             headers,
@@ -109,20 +110,14 @@ export default function BoletinGenerator({
 
   // Obtener credenciales de autenticación
   const getAuthHeaders = () => {
-    const authData = localStorage.getItem('auth_credentials');
-    if (!authData) {
+    const authHeader = getAuthHeader();
+    if (!authHeader) {
       throw new Error('No hay credenciales de autenticación');
     }
 
-    try {
-      const { username, password } = JSON.parse(authData);
-      const basicAuth = btoa(`${username}:${password}`);
-      return {
-        'Authorization': `Basic ${basicAuth}`
-      };
-    } catch (err) {
-      throw new Error('Error procesando credenciales');
-    }
+    return {
+      'Authorization': authHeader
+    };
   };
 
   // Manejar selección de archivo
@@ -164,10 +159,9 @@ export default function BoletinGenerator({
       formData.append('file', fotoSeleccionada);
 
       const headers = getAuthHeaders();
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
       const response = await fetch(
-        `${apiUrl}/siniestros/${idSiniestro}/foto/subir`,
+        `${API_URL}/siniestros/${idSiniestro}/foto/subir`,
         {
           method: 'POST',
           headers,
@@ -214,14 +208,13 @@ export default function BoletinGenerator({
       setError(null);
 
       const headers = getAuthHeaders();
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
       // Guardar descripción del boletín en la base de datos
       console.log('📝 Guardando descripción del boletín...');
       const descripcionEncoded = encodeURIComponent(descripcion.trim());
       
       const saveResponse = await fetch(
-        `${apiUrl}/siniestros/${idSiniestro}/boletin?boletin=${descripcionEncoded}`,
+        `${API_URL}/siniestros/${idSiniestro}/boletin?boletin=${descripcionEncoded}`,
         {
           method: 'POST',
           headers: {
@@ -272,14 +265,13 @@ export default function BoletinGenerator({
       setError(null);
 
       const headers = getAuthHeaders();
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
       // Paso 1: Guardar descripción del boletín primero (por si hay cambios)
       console.log('📝 Guardando descripción del boletín antes de generar...');
       const descripcionEncoded = encodeURIComponent(descripcion.trim());
       
       const saveResponse = await fetch(
-        `${apiUrl}/siniestros/${idSiniestro}/boletin?boletin=${descripcionEncoded}`,
+        `${API_URL}/siniestros/${idSiniestro}/boletin?boletin=${descripcionEncoded}`,
         {
           method: 'POST',
           headers: {
@@ -299,7 +291,7 @@ export default function BoletinGenerator({
       // Paso 2: Generar y descargar archivo PNG (NUEVO ENDPOINT ROBUSTO)
       console.log('🎨 Generando boletín en formato PNG...');
 
-      const endpoint = `${apiUrl}/boletines/${idSiniestro}/generar`;
+      const endpoint = `${API_URL}/boletines/${idSiniestro}/generar`;
       console.log('🔗 Endpoint:', endpoint);
 
       const generateResponse = await fetch(endpoint, {
@@ -547,7 +539,7 @@ export default function BoletinGenerator({
                   <div className="mt-3 w-full">
                     <div className="relative w-full flex justify-center bg-gray-100 rounded-lg p-2">
                       <img 
-                        src={`http://localhost:8000/${rutaFotoExistente}`}
+                        src={`${API_URL}/${rutaFotoExistente}`}
                         alt="Foto del siniestro"
                         className="max-w-full h-auto rounded-lg shadow-md border border-gray-300 object-contain"
                         style={{ maxHeight: '250px', display: 'block' }}

@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../contexts/AuthContext';
+import { API_URL } from '../../config/api';
+import { setTokens, clearTokens } from '../../utils/auth';
 import { 
   FiUser, 
   FiLock, 
@@ -33,7 +35,7 @@ export default function LoginRealPage() {
     const testConnection = async () => {
       setTestingConnection(true);
       try {
-        const response = await fetch('http://localhost:8000/', {
+        const response = await fetch(`${API_URL}/`, {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' }
         });
@@ -72,14 +74,14 @@ export default function LoginRealPage() {
     setError(null);
 
     try {
-      console.log('🔐 Iniciando login con HTTP Basic Auth...');
+      console.log('🔐 Iniciando login con JWT...');
       
-      // Crear credenciales HTTP Basic Auth
+      // Crear credenciales HTTP Basic Auth para el endpoint /auth/login
       const basicAuth = btoa(`${formData.usuario}:${formData.password}`);
       
-      // Probar autenticación con un endpoint protegido
-      const response = await fetch('http://localhost:8000/usuarios', {
-        method: 'GET',
+      // Llamar al endpoint de login para obtener tokens JWT
+      const response = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
         headers: {
           'Authorization': `Basic ${basicAuth}`,
           'Content-Type': 'application/json',
@@ -93,22 +95,23 @@ export default function LoginRealPage() {
         throw new Error(`Error del servidor: ${response.status}`);
       }
 
-      // Login exitoso - guardar credenciales y datos de usuario
-      const userInfo = {
-        id: Date.now(),
-        usuario: formData.usuario,
-        nombre: formData.usuario.charAt(0).toUpperCase() + formData.usuario.slice(1),
-        rol: 'Usuario Autenticado'
-      };
-
-      // Guardar en localStorage
-      localStorage.setItem('auth_credentials', JSON.stringify({
-        username: formData.usuario,
-        password: formData.password
-      }));
-      localStorage.setItem('user_data', JSON.stringify(userInfo));
+      const data = await response.json();
+      console.log('✅ Tokens JWT recibidos:', data);
       
-      console.log('✅ Credenciales guardadas en localStorage');
+      // Normalizar estructura del usuario para que coincida con la interfaz esperada
+      const normalizedUser = {
+        id: data.user.IdUsuarios,
+        usuario: data.user.NombreUsuario,
+        nombre: data.user.NombreUsuario,
+        rol: data.user.NivelUsuarioNombre || data.user.role
+      };
+      
+      console.log('📦 Usuario normalizado:', normalizedUser);
+      
+      // Guardar tokens y datos de usuario normalizados
+      setTokens(data.access_token, data.refresh_token, normalizedUser);
+      
+      console.log('✅ Tokens guardados en localStorage');
       
       // IMPORTANTE: Actualizar el AuthContext inmediatamente
       console.log('🔄 Sincronizando AuthContext...');
