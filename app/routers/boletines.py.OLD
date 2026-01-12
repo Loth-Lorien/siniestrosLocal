@@ -1,0 +1,182 @@
+"""
+Router para gestión de boletines de siniestros
+"""
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
+from sqlalchemy import text
+import logging
+
+from app.services.boletin_service import boletin_service
+
+logger = logging.getLogger(__name__)
+
+# El router se configurará con las dependencias desde main.py
+def create_boletines_router(get_db, get_current_user):
+    """Factory function para crear el router con las dependencias inyectadas"""
+    from fastapi import Depends
+    from sqlalchemy.orm import Session
+    
+    router = APIRouter(
+        prefix="/boletines",
+        tags=["boletines"]
+    )
+
+    @router.get("/{id_siniestro}/pdf")
+    async def generar_boletin_pdf(
+        id_siniestro: int,
+        db: Session = Depends(get_db),
+        current_user: dict = Depends(get_current_user)
+    ):
+        """
+        Genera y descarga un boletín en formato PDF
+        """
+        try:
+            # Obtener datos del siniestro desde la vista
+            query = text("""
+                SELECT 
+                    IdSiniestro as id_siniestro,
+                    uden as id_centro,
+                    Fecha as fecha,
+                    Hora as hora,
+                    detalle_siniestro as detalle,
+                    tipo_siniestro,
+                    sucursal,
+                    zona,
+                    COALESCE(descripcion_boletin, detalle_siniestro) as boletin,
+                    ruta_foto
+                FROM vista_boletines
+                WHERE IdSiniestro = :id_siniestro
+            """)
+            
+            result = db.execute(query, {"id_siniestro": id_siniestro}).fetchone()
+            
+            if not result:
+                raise HTTPException(status_code=404, detail="Siniestro no encontrado")
+            
+            # Convertir a diccionario
+            datos = {
+                "id_siniestro": result.id_siniestro,
+                "id_centro": result.id_centro,  # UDEN
+                "fecha": str(result.fecha) if result.fecha else "",
+                "hora": str(result.hora) if result.hora else "",
+                "detalle": result.detalle or "",
+                "tipo_siniestro": result.tipo_siniestro,
+                "sucursal": result.sucursal or "",
+                "zona": result.zona or "",  # Nombre de la zona
+                "boletin": result.boletin or "",  # Descripción del boletín
+                "ruta_foto": result.ruta_foto or ""  # Ruta de la foto
+            }
+            
+            logger.info(f"Generando PDF para siniestro {id_siniestro}")
+            logger.info(f"Datos: zona={datos['zona']}, uden={datos['id_centro']}, fecha={datos['fecha']}, hora={datos['hora']}, sucursal={datos['sucursal']}")
+            
+            # Generar PDF
+            pdf_bytes = await boletin_service.generar_pdf(
+                tipo_siniestro=datos["tipo_siniestro"],
+                datos=datos
+            )
+            
+            # Retornar PDF como descarga
+            filename = f"boletin_{datos['tipo_siniestro']}_{id_siniestro}.pdf"
+            
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f"attachment; filename={filename}"
+                }
+            )
+            
+        except ValueError as e:
+            logger.error(f"Error de validación: {str(e)}")
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            logger.error(f"Error generando PDF: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Error generando boletín: {str(e)}")
+
+    @router.get("/{id_siniestro}/png")
+    def generar_boletin_png(
+        id_siniestro: int,
+        db: Session = Depends(get_db),
+        current_user: dict = Depends(get_current_user)
+    ):
+        """
+        Genera y descarga un boletín en formato PNG
+        """
+        print(f"\n{'='*80}")
+        print(f"🎯 ENDPOINT LLAMADO: /boletines/{id_siniestro}/png")
+        print(f"👤 Usuario: {current_user.get('user_id', 'N/A')}")
+        print(f"{'='*80}\n")
+        
+        try:
+            # Obtener datos del siniestro desde la vista
+            query = text("""
+                SELECT 
+                    IdSiniestro as id_siniestro,
+                    uden as id_centro,
+                    Fecha as fecha,
+                    Hora as hora,
+                    detalle_siniestro as detalle,
+                    tipo_siniestro,
+                    sucursal,
+                    zona,
+                    COALESCE(descripcion_boletin, detalle_siniestro) as boletin,
+                    ruta_foto
+                FROM vista_boletines
+                WHERE IdSiniestro = :id_siniestro
+            """)
+            
+            result = db.execute(query, {"id_siniestro": id_siniestro}).fetchone()
+            
+            if not result:
+                raise HTTPException(status_code=404, detail="Siniestro no encontrado")
+            
+            # Convertir a diccionario
+            datos = {
+                "id_siniestro": result.id_siniestro,
+                "id_centro": result.id_centro,  # UDEN
+                "fecha": str(result.fecha) if result.fecha else "",
+                "hora": str(result.hora) if result.hora else "",
+                "detalle": result.detalle or "",
+                "tipo_siniestro": result.tipo_siniestro,
+                "sucursal": result.sucursal or "",
+                "zona": result.zona or "",  # Nombre de la zona
+                "boletin": result.boletin or "",  # Descripción del boletín
+                "ruta_foto": result.ruta_foto or ""  # Ruta de la foto
+            }
+            
+            logger.info(f"Generando PNG para siniestro {id_siniestro}")
+            logger.info(f"Datos: zona={datos['zona']}, uden={datos['id_centro']}, fecha={datos['fecha']}, hora={datos['hora']}, sucursal={datos['sucursal']}")
+            
+            # Generar PNG de forma síncrona (sin async para evitar problemas con Playwright en Windows)
+            png_bytes = boletin_service._generar_png_sync(
+                tipo_siniestro=datos["tipo_siniestro"],
+                datos=datos
+            )
+            
+            # Retornar PNG como descarga
+            filename = f"boletin_{datos['tipo_siniestro']}_{id_siniestro}.png"
+            
+            return Response(
+                content=png_bytes,
+                media_type="image/png",
+                headers={
+                    "Content-Disposition": f"attachment; filename={filename}"
+                }
+            )
+            
+        except ValueError as e:
+            logger.error(f"Error de validación: {str(e)}")
+            logger.error(f"Tipo de error: {type(e).__name__}")
+            import traceback
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            logger.error(f"Error generando PNG: {str(e)}")
+            logger.error(f"Tipo de error: {type(e).__name__}")
+            logger.error(f"Repr del error: {repr(e)}")
+            import traceback
+            logger.error(f"Traceback completo:\n{traceback.format_exc()}")
+            raise HTTPException(status_code=500, detail=f"Error generando boletín: {type(e).__name__}: {str(e) or repr(e)}")
+    
+    return router
