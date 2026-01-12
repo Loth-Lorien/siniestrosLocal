@@ -27,8 +27,6 @@ export default function Sidebar() {
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: FiHome, description: 'Vista general y estadísticas' },
     { name: 'Siniestros', href: '/siniestros', icon: FiAlertTriangle, description: 'Gestión de siniestros' },
-    { name: 'Estadísticas', href: '/estadisticas', icon: FiBarChart, description: 'Análisis y reportes' },
-    { name: 'Reportes', href: '/reportes', icon: FiFileText, description: 'Informes detallados' },
     { name: 'Power BI', href: '/powerbi', icon: FiBarChart2, description: 'Panel de Power BI' },
     { name: 'Sucursales', href: '/sucursales', icon: FiUsers, description: 'Gestión de sucursales' },
   ];

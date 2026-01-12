@@ -35,7 +35,6 @@ export default function Navbar({ currentPage = 'dashboard' }: NavbarProps) {
     { name: 'Dashboard', href: '/dashboard-protected', icon: FiHome, current: currentPage === 'dashboard' },
     { name: 'Siniestros', href: '/siniestros', icon: FiAlertTriangle, current: currentPage === 'siniestros' },
     { name: 'Usuarios', href: '/usuarios', icon: FiUsers, current: currentPage === 'usuarios' },
-    { name: 'Reportes', href: '/reportes', icon: FiBarChart, current: currentPage === 'reportes' },
     { name: 'Power BI', href: '/powerbi', icon: FiBarChart2, current: currentPage === 'powerbi' },
   ];
 

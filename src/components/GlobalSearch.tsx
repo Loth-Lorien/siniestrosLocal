@@ -26,8 +26,6 @@ export default function GlobalSearch() {
     { id: 'siniestros', title: 'Siniestros', type: 'page', path: '/siniestros', icon: FiFileText },
     { id: 'sucursales', title: 'Sucursales', type: 'page', path: '/sucursales', icon: FiMapPin },
     { id: 'usuarios', title: 'Usuarios', type: 'page', path: '/usuarios', icon: FiUsers },
-    { id: 'estadisticas', title: 'Estadísticas', type: 'page', path: '/estadisticas', icon: FiBarChart2 },
-    { id: 'reportes', title: 'Reportes', type: 'page', path: '/reportes', icon: FiFile },
     { id: 'powerbi', title: 'Power BI', type: 'page', path: '/powerbi', icon: FiBarChart2 },
   ];
 
