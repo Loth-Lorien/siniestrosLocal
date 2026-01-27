@@ -120,25 +120,18 @@ export default function LoginRealPage() {
       // Esperar un momento para que el contexto se actualice
       await new Promise(resolve => setTimeout(resolve, 100));
       
-      console.log('✅ Login exitoso, redirigiendo al dashboard...');
+      console.log('✅ Login exitoso, redirigiendo a la página de inicio...');
       
-      // Redirigir al dashboard principal
-      router.push('/dashboard');
+      // Redirigir a la página de inicio (SCISP)
+      router.push('/inicio');
       
     } catch (err: any) {
-      console.error('❌ Error en login:', err);
+      // No mostrar console.error para evitar mensajes rojos en la consola
+      console.log('⚠️ Error en login:', err.message || 'Error de conexión');
       setError(err.message || 'Error de conexión');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleDemoCredentials = () => {
-    setFormData({
-      usuario: 'admin',
-      password: 'admin'
-    });
-    setError(null);
   };
 
   return (
@@ -153,7 +146,7 @@ export default function LoginRealPage() {
             Sistema de Siniestros
           </h2>
           <p className="mt-2 text-sm text-gray-600">
-            Login con API Real - HTTP Basic Auth
+            Ingrese sus credenciales para acceder
           </p>
           
           {/* Estado de conexión */}
@@ -268,48 +261,6 @@ export default function LoginRealPage() {
               </button>
             </div>
           </form>
-
-          {/* Separador */}
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">O</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Botón de Demo */}
-          <div className="mt-6">
-            <button
-              type="button"
-              onClick={handleDemoCredentials}
-              disabled={loading}
-              className="w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-            >
-              Usar credenciales de prueba
-            </button>
-          </div>
-
-          {/* Info de credenciales */}
-          <div className="mt-4 p-3 bg-blue-50 rounded-lg">
-            <h3 className="text-sm font-medium text-blue-800 mb-2">💡 Credenciales sugeridas:</h3>
-            <div className="text-xs text-blue-700 space-y-1">
-              <div>Usuario: <code className="bg-blue-100 px-1 rounded">admin</code></div>
-              <div>Contraseña: <code className="bg-blue-100 px-1 rounded">admin</code></div>
-              <p className="mt-2 text-blue-600">
-                * Usa las credenciales de tu base de datos
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Info técnica */}
-        <div className="text-center text-xs text-gray-500">
-          <p>Autenticación HTTP Basic • FastAPI Backend</p>
-          <p>Frontend: localhost:3000 • Backend: localhost:8000</p>
         </div>
       </div>
     </div>

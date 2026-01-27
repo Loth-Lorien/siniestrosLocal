@@ -72,7 +72,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         setUser(null);
       }
     } catch (error) {
-      console.error(`💥 [${timestamp}] AuthContext: Error checking auth:`, error);
+      // No mostrar console.error para evitar mensajes rojos en la consola
+      console.log(`⚠️ [${timestamp}] AuthContext: Error checking auth -`, error instanceof Error ? error.message : 'Error desconocido');
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -94,7 +95,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       return response;
     } catch (error) {
-      console.error('AuthContext: Error en login:', error);
+      // No mostrar console.error para evitar mensajes rojos en la consola
+      console.log('⚠️ AuthContext: Error en login -', error instanceof Error ? error.message : 'Error desconocido');
       setUser(null);
       setIsLoading(false);
       throw error;
@@ -137,7 +139,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           console.log('✅ AuthContext: Usuario restaurado:', parsedUser);
           setUser(parsedUser);
         } catch (error) {
-          console.error('❌ AuthContext: Error parsing user data:', error);
+          // No mostrar console.error para evitar mensajes rojos en la consola
+          console.log('⚠️ AuthContext: Error parsing user data -', error instanceof Error ? error.message : 'Error desconocido');
           setUser(null);
         }
       } else {

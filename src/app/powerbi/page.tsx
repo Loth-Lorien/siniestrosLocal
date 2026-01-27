@@ -1,13 +1,44 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import DashboardLayout from '@/components/DashboardLayout';
 import PowerBIEmbed from '@/components/PowerBIEmbed';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import { FiBarChart2 } from 'react-icons/fi';
 
 export default function PowerBIPage() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const powerBIUrl = "https://app.powerbi.com/reportEmbed?reportId=65cfd501-0c3f-4d4a-847f-4a8d52d95cd1&autoAuth=true&ctid=aae74eb5-ef3d-4985-a625-032bcaaff1aa&actionBarEnabled=true&reportCopilotInEmbed=true";
+
+  // Protección de ruta: verificar autenticación
+  useEffect(() => {
+    if (!authLoading && !user) {
+      console.log('⚠️ Usuario no autenticado, redirigiendo al login...');
+      router.push('/login');
+    }
+  }, [user, authLoading, router]);
+
+  // Mostrar pantalla de carga mientras se verifica la autenticación
+  if (authLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-96">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Verificando autenticación...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // Si no hay usuario, no mostrar nada (se está redirigiendo)
+  if (!user) {
+    return null;
+  }
 
   return (
     <DashboardLayout>

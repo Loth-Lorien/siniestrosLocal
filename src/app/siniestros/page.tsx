@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '../../contexts/AuthContext';
 import DashboardLayout from '../../components/DashboardLayout';
 import BoletinGenerator from '../../components/BoletinGenerator';
 import Breadcrumbs from '../../components/Breadcrumbs';
@@ -135,12 +136,21 @@ interface EditarSiniestro {
 
 export default function SiniestrosPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
   const { selectedYear } = useYear();
   const [siniestros, setSiniestros] = useState<Siniestro[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Protección de ruta: verificar autenticación
+  useEffect(() => {
+    if (!authLoading && !user) {
+      console.log('⚠️ Usuario no autenticado, redirigiendo al login...');
+      router.push('/login');
+    }
+  }, [user, authLoading, router]);
   
   // Modal de confirmación
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -152,6 +162,8 @@ export default function SiniestrosPage() {
   const [selectedSucursal, setSelectedSucursal] = useState('');
   const [selectedZona, setSelectedZona] = useState('');
   const [selectedEstado, setSelectedEstado] = useState('');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
 
   // Modal de creación
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -224,18 +236,20 @@ export default function SiniestrosPage() {
   // Formulario de editar siniestro
   const [editarSiniestro, setEditarSiniestro] = useState<EditarSiniestro>({});
 
-  // Verificar autenticación al cargar
+  // Cargar datos solo cuando el usuario esté autenticado
   useEffect(() => {
-    checkAuth();
-    loadData();
-  }, [selectedYear]);
+    if (user && !authLoading) {
+      checkAuth();
+      loadData();
+    }
+  }, [selectedYear, user, authLoading]);
 
   // Cargar opciones del formulario cuando el componente se monta
   useEffect(() => {
-    if (!loading) {
+    if (!loading && user) {
       loadFormOptions();
     }
-  }, [loading]);
+  }, [loading, user]);
 
   const checkAuth = () => {
     if (!hasValidAuth()) {
@@ -963,7 +977,22 @@ export default function SiniestrosPage() {
       }
     }
 
-    return matchesSearch && matchesTipo && matchesSucursal && matchesZona && matchesEstado;
+    // Filtrar por rango de fechas
+    let matchesFecha = true;
+    if (fechaDesde || fechaHasta) {
+      const fechaSiniestro = new Date(siniestro.Fecha);
+      if (fechaDesde) {
+        const desde = new Date(fechaDesde);
+        matchesFecha = matchesFecha && fechaSiniestro >= desde;
+      }
+      if (fechaHasta) {
+        const hasta = new Date(fechaHasta);
+        hasta.setHours(23, 59, 59, 999); // Incluir todo el día
+        matchesFecha = matchesFecha && fechaSiniestro <= hasta;
+      }
+    }
+
+    return matchesSearch && matchesTipo && matchesSucursal && matchesZona && matchesEstado && matchesFecha;
   });
 
   // Paginación
@@ -1020,6 +1049,25 @@ export default function SiniestrosPage() {
         </div>
       </DashboardLayout>
     );
+  }
+
+  // Mostrar pantalla de carga mientras se verifica la autenticación
+  if (authLoading) {
+    return (
+      <DashboardLayout>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600 text-lg">Verificando autenticación...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // Si no hay usuario, no mostrar nada (se está redirigiendo)
+  if (!user) {
+    return null;
   }
 
   return (
@@ -1142,6 +1190,22 @@ export default function SiniestrosPage() {
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-medium text-gray-900">Filtros de búsqueda</h3>
+            {(searchTerm || selectedTipo || selectedSucursal || selectedZona || selectedEstado || fechaDesde || fechaHasta) && (
+              <button
+                onClick={() => {
+                  setSearchTerm('');
+                  setSelectedTipo('');
+                  setSelectedSucursal('');
+                  setSelectedZona('');
+                  setSelectedEstado('');
+                  setFechaDesde('');
+                  setFechaHasta('');
+                }}
+                className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+              >
+                Limpiar filtros
+              </button>
+            )}
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -1229,6 +1293,35 @@ export default function SiniestrosPage() {
                 <option value="completado">Completado</option>
                 <option value="pendiente">Pendiente</option>
               </select>
+            </div>
+          </div>
+
+          {/* Segunda fila de filtros - Fechas */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mt-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <FiCalendar className="inline w-4 h-4 mr-1" />
+                Fecha desde
+              </label>
+              <input
+                type="date"
+                value={fechaDesde}
+                onChange={(e) => setFechaDesde(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <FiCalendar className="inline w-4 h-4 mr-1" />
+                Fecha hasta
+              </label>
+              <input
+                type="date"
+                value={fechaHasta}
+                onChange={(e) => setFechaHasta(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900"
+              />
             </div>
           </div>
         </div>

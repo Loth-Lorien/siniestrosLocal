@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '../../contexts/AuthContext';
 import { useYear } from '../../contexts/YearContext';
 import { API_URL } from '../../config/api';
 import { getUserData, hasValidAuth, getAuthHeader } from '../../utils/auth';
@@ -83,9 +84,9 @@ import { useToast } from '../../contexts/ToastContext';
 
 export default function DashboardRealPage() {
   const router = useRouter();
+  const { user: authUser, loading: authLoading } = useAuth();
   const { showToast } = useToast();
   const { selectedYear } = useYear();
-  const [user, setUser] = useState<UserData | null>(null);
   const [stats, setStats] = useState<EstadisticasGenerales | null>(null);
   const [statsPorTipo, setStatsPorTipo] = useState<EstadisticaTipo[]>([]);
   const [statsPorZona, setStatsPorZona] = useState<EstadisticasZona[]>([]);
@@ -93,8 +94,18 @@ export default function DashboardRealPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Protección de ruta: verificar autenticación
+  useEffect(() => {
+    if (!authLoading && !authUser) {
+      console.log('⚠️ Usuario no autenticado, redirigiendo al login...');
+      router.push('/login');
+    }
+  }, [authUser, authLoading, router]);
+
   // Verificar autenticación al cargar
   useEffect(() => {
+    if (!authUser) return; // Esperar a que el usuario esté disponible
+    
     const checkAuth = () => {
       console.log('🔍 Dashboard: Verificando auth...');
       
@@ -104,28 +115,14 @@ export default function DashboardRealPage() {
         return false;
       }
       
-      try {
-        const parsedUser = getUserData();
-        if (parsedUser) {
-          setUser(parsedUser);
-          console.log('✅ Usuario autenticado en dashboard:', parsedUser);
-          return true;
-        } else {
-          console.log('❌ No se pudo obtener user data');
-          router.push('/login');
-          return false;
-        }
-      } catch (error) {
-        console.error('Error getting user data:', error);
-        router.push('/login');
-        return false;
-      }
+      console.log('✅ Usuario autenticado en dashboard:', authUser);
+      return true;
     };
 
     if (checkAuth()) {
       loadDashboardData();
     }
-  }, [router, selectedYear]);
+  }, [router, selectedYear, authUser]);
 
   const getAuthHeaders = () => {
     // Usar apiFetch en lugar de construir headers manualmente
@@ -265,7 +262,24 @@ export default function DashboardRealPage() {
     }
   };
 
+  // Mostrar pantalla de carga mientras se verifica la autenticación
+  if (authLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center min-h-96">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Verificando autenticación...</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
 
+  // Si no hay usuario, no mostrar nada (se está redirigiendo)
+  if (!authUser) {
+    return null;
+  }
 
   if (loading) {
     return (
@@ -273,7 +287,7 @@ export default function DashboardRealPage() {
         <div className="flex items-center justify-center min-h-96">
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
-            <p className="mt-4 text-gray-600">Cargando...</p>
+            <p className="mt-4 text-gray-600">Cargando datos del dashboard...</p>
           </div>
         </div>
       </DashboardLayout>

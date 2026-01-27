@@ -391,8 +391,8 @@ export default function BoletinGenerator({
             <div className="flex items-start space-x-3 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
               <FiAlertCircle className="w-5 h-5 text-yellow-600 flex-shrink-0 mt-0.5" />
               <div className="flex-1">
-                <p className="text-sm font-medium text-yellow-800">Editando boletín existente</p>
-                <p className="text-xs text-yellow-700 mt-1">La información mostrada ya estaba guardada. Puedes modificarla y guardar los cambios.</p>
+                <p className="text-sm font-medium text-yellow-800">Información existente</p>
+                <p className="text-xs text-yellow-700 mt-1">Puedes modificar y guardar los cambios.</p>
               </div>
             </div>
           )}
@@ -491,38 +491,29 @@ export default function BoletinGenerator({
                   </div>
                 </div>
               </div>
-              
-              <div className="mt-3 pt-3 border-t border-blue-200">
-                <p className="text-xs text-gray-600 italic">
-                  ℹ️ Esta información se incluirá automáticamente en el boletín generado
-                </p>
-              </div>
             </div>
           )}
 
           {/* 1. Descripción del Boletín */}
           <div>
             <label className="block text-sm font-semibold text-gray-900 mb-2">
-              1. Descripción del Boletín <span className="text-red-500">*</span>
+              Descripción del Boletín <span className="text-red-500">*</span>
             </label>
             <textarea
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               rows={5}
-              placeholder="Ingresa una descripción detallada del siniestro que aparecerá en el boletín..."
+              placeholder="Ingresa una descripción detallada del siniestro..."
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-gray-900 resize-none placeholder-gray-400"
               disabled={generando || subiendoFoto}
             />
-            <p className="text-xs text-gray-500 mt-1">
-              Esta información será visible en el documento generado
-            </p>
           </div>
 
           {/* 2. Cargar Foto (condicional) */}
           {requiereFoto && (
             <div>
               <label className="block text-sm font-semibold text-gray-900 mb-2">
-                2. Foto del Siniestro <span className="text-gray-400 text-xs font-normal">(Opcional)</span>
+                Foto del Siniestro <span className="text-gray-400 text-xs font-normal">(Opcional)</span>
               </label>
               
               {/* Mostrar foto existente si la hay */}
@@ -531,7 +522,7 @@ export default function BoletinGenerator({
                   <div className="flex items-center space-x-2 mb-3">
                     <FiCheckCircle className="w-4 h-4 text-blue-600" />
                     <span className="text-sm text-blue-800 font-medium">
-                      Ya existe una foto guardada para este boletín
+                      Foto guardada
                     </span>
                   </div>
                   
@@ -554,10 +545,6 @@ export default function BoletinGenerator({
                       />
                     </div>
                   </div>
-                  
-                  <p className="text-xs text-gray-500 mt-3 text-center">
-                    Puedes reemplazarla seleccionando una nueva imagen abajo
-                  </p>
                 </div>
               )}
 
@@ -620,18 +607,6 @@ export default function BoletinGenerator({
         {/* Footer - Fixed */}
         <div className="border-t border-gray-200 px-6 py-4 bg-gray-50 flex-shrink-0">
           <div className="space-y-4">
-            {/* Descripción de los botones */}
-            <div className="flex items-start space-x-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <div className="text-blue-600 mt-0.5">💡</div>
-              <div className="flex-1 text-xs text-blue-800">
-                <p className="font-semibold mb-1">Opciones disponibles:</p>
-                <ul className="space-y-1 ml-2">
-                  <li><span className="font-semibold">Guardar Información:</span> Guarda la descripción y foto en la base de datos sin generar el archivo</li>
-                  <li><span className="font-semibold">Generar Boletín:</span> Guarda la información y genera el archivo PNG para descargar (boletin-{idSiniestro}.png)</li>
-                </ul>
-              </div>
-            </div>
-            
             {/* Botones de acción */}
             <div className="flex items-center justify-end space-x-3">
               <button
@@ -646,7 +621,7 @@ export default function BoletinGenerator({
                 onClick={handleGuardarInformacion}
                 disabled={generando || subiendoFoto || !descripcion.trim()}
                 className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 transition"
-                title="Guardar información en la base de datos sin generar archivo"
+                title="Guardar información"
               >
                 {generando ? (
                   <>
@@ -665,7 +640,7 @@ export default function BoletinGenerator({
                 onClick={handleGenerarBoletin}
                 disabled={generando || subiendoFoto || !descripcion.trim()}
                 className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 transition"
-                title={`Guardar y generar archivo PNG (boletin-${idSiniestro}.png)`}
+                title="Generar boletín"
               >
                 {generando ? (
                   <>

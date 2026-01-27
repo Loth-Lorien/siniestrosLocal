@@ -111,9 +111,27 @@ export default function UsuariosPage() {
 
   const getNivelColor = (nivelNombre: string) => {
     const colores: { [key: string]: string } = {
+      // Roles principales con permisos completos
+      'Admin': 'bg-purple-100 text-purple-800 border-purple-200',
       'Administrador Db': 'bg-purple-100 text-purple-800 border-purple-200',
+      
+      // Roles de coordinación/supervisión
+      'Admin CCTV': 'bg-blue-100 text-blue-800 border-blue-200',
+      'Supervisión CCTV': 'bg-blue-100 text-blue-800 border-blue-200',
       'Coordinador Sg': 'bg-blue-100 text-blue-800 border-blue-200',
+      
+      // Roles operativos
+      'Monitorista CCTV': 'bg-green-100 text-green-800 border-green-200',
       'Operador': 'bg-green-100 text-green-800 border-green-200',
+      
+      // Roles solo lectura
+      'Gerencia': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      'Invitado': 'bg-gray-100 text-gray-800 border-gray-200',
+      
+      // Roles sin permisos definidos
+      'Coordinador de Zona': 'bg-orange-100 text-orange-800 border-orange-200',
+      'App': 'bg-cyan-100 text-cyan-800 border-cyan-200',
+      'Jefe Cedis': 'bg-indigo-100 text-indigo-800 border-indigo-200',
     };
     return colores[nivelNombre] || 'bg-gray-100 text-gray-800 border-gray-200';
   };
