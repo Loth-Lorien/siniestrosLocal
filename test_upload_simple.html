@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Upload Imagen</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"],
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .log {
+            margin-top: 30px;
+            padding: 20px;
+            background: #1e1e1e;
+            color: #00ff00;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .error {
+            color: #ff4444;
+        }
+        .success {
+            color: #00ff00;
+        }
+        .info {
+            color: #00aaff;
+        }
+        .warning {
+            color: #ffaa00;
+        }
+        .preview {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .preview img {
+            max-width: 100%;
+            max-height: 300px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test de Subida de Imágenes - Boletines</h1>
+        
+        <div class="form-group">
+            <label>ID del Siniestro:</label>
+            <input type="text" id="idSiniestro" value="60" placeholder="Ej: 60">
+        </div>
+
+        <div class="form-group">
+            <label>Token JWT (cópialo desde tu navegador):</label>
+            <input type="text" id="token" placeholder="Pega aquí tu token JWT...">
+            <small style="color: #666;">Abre DevTools > Application > Local Storage > token</small>
+        </div>
+
+        <div class="form-group">
+            <label>Selecciona una imagen:</label>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div id="preview" class="preview" style="display: none;">
+            <h3>Vista Previa:</h3>
+            <img id="previewImg" src="" alt="Preview">
+        </div>
+
+        <button id="uploadBtn" onclick="testUpload()">📤 Subir Imagen</button>
+        <button onclick="clearLog()" style="background: #666; margin-left: 10px;">🧹 Limpiar Log</button>
+
+        <div id="log" class="log">Esperando acción...</div>
+    </div>
+
+    <script>
+        let logElement = document.getElementById('log');
+        let previewDiv = document.getElementById('preview');
+        let previewImg = document.getElementById('previewImg');
+        let fileInput = document.getElementById('fileInput');
+
+        // Preview de la imagen seleccionada
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                log('📁 Archivo seleccionado: ' + file.name, 'info');
+                log('📊 Tamaño: ' + (file.size / 1024 / 1024).toFixed(2) + ' MB', 'info');
+                log('📋 Tipo: ' + file.type, 'info');
+
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    previewImg.src = event.target.result;
+                    previewDiv.style.display = 'block';
+                    log('✅ Vista previa generada', 'success');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const emoji = type === 'error' ? '❌' : type === 'success' ? '✅' : type === 'warning' ? '⚠️' : 'ℹ️';
+            const line = `[${timestamp}] ${emoji} ${message}\n`;
+            logElement.innerHTML += line;
+            logElement.scrollTop = logElement.scrollHeight;
+            console.log(message);
+        }
+
+        function clearLog() {
+            logElement.innerHTML = 'Log limpiado...\n';
+        }
+
+        async function testUpload() {
+            const idSiniestro = document.getElementById('idSiniestro').value;
+            const token = document.getElementById('token').value.trim();
+            const file = fileInput.files[0];
+
+            // Validaciones
+            if (!idSiniestro) {
+                log('ERROR: Debes ingresar un ID de siniestro', 'error');
+                return;
+            }
+
+            if (!token) {
+                log('ERROR: Debes ingresar un token JWT', 'error');
+                log('💡 Abre DevTools > Application > Local Storage > busca "token"', 'warning');
+                return;
+            }
+
+            if (!file) {
+                log('ERROR: Debes seleccionar una imagen', 'error');
+                return;
+            }
+
+            log('═══════════════════════════════════════', 'info');
+            log('🚀 INICIANDO TEST DE SUBIDA', 'info');
+            log('═══════════════════════════════════════', 'info');
+
+            const uploadBtn = document.getElementById('uploadBtn');
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = '⏳ Subiendo...';
+
+            try {
+                // Preparar FormData
+                const formData = new FormData();
+                formData.append('file', file);
+
+                log('📦 FormData preparado', 'success');
+                log('📁 Archivo: ' + file.name, 'info');
+                log('📊 Tamaño: ' + file.size + ' bytes', 'info');
+                log('🆔 ID Siniestro: ' + idSiniestro, 'info');
+
+                // Preparar URL
+                const url = `http://localhost:8000/siniestros/${idSiniestro}/foto/subir`;
+                log('🌐 URL: ' + url, 'info');
+
+                // Preparar headers
+                const headers = {
+                    'Authorization': `Bearer ${token}`
+                };
+                log('🔑 Authorization header agregado', 'success');
+                log('⚠️ NO se incluye Content-Type (automático para FormData)', 'warning');
+
+                // Hacer la petición
+                log('📤 Enviando petición...', 'info');
+                const startTime = Date.now();
+
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: headers,
+                    body: formData
+                });
+
+                const endTime = Date.now();
+                const duration = endTime - startTime;
+
+                log('📡 Respuesta recibida en ' + duration + 'ms', 'info');
+                log('📊 Status: ' + response.status + ' ' + response.statusText, response.ok ? 'success' : 'error');
+
+                // Headers de respuesta
+                log('📋 Response Headers:', 'info');
+                for (const [key, value] of response.headers.entries()) {
+                    log('  ' + key + ': ' + value, 'info');
+                }
+
+                // Leer respuesta
+                const contentType = response.headers.get('content-type');
+                let data;
+
+                if (contentType && contentType.includes('application/json')) {
+                    data = await response.json();
+                    log('📄 Respuesta JSON:', 'info');
+                    log(JSON.stringify(data, null, 2), 'info');
+                } else {
+                    const text = await response.text();
+                    log('📄 Respuesta (texto):', 'info');
+                    log(text, 'info');
+                }
+
+                if (response.ok) {
+                    log('═══════════════════════════════════════', 'success');
+                    log('✅ ¡ÉXITO! Imagen subida correctamente', 'success');
+                    log('═══════════════════════════════════════', 'success');
+
+                    if (data && data.rutaFoto) {
+                        log('📂 Ruta guardada: ' + data.rutaFoto, 'success');
+                        log('📁 Nombre archivo: ' + data.nombreArchivo, 'success');
+
+                        // Intentar cargar la imagen
+                        const imageUrl = `http://localhost:8000/${data.rutaFoto}?t=${Date.now()}`;
+                        log('🔗 URL de la imagen: ' + imageUrl, 'info');
+                        log('⏳ Intentando cargar imagen...', 'info');
+
+                        setTimeout(() => {
+                            const testImg = new Image();
+                            testImg.onload = () => {
+                                log('✅ ¡Imagen accesible vía HTTP!', 'success');
+                                previewImg.src = imageUrl;
+                                previewDiv.style.display = 'block';
+                            };
+                            testImg.onerror = () => {
+                                log('❌ ERROR: No se puede acceder a la imagen vía HTTP', 'error');
+                                log('🔗 Intenta abrir manualmente: ' + imageUrl, 'warning');
+                            };
+                            testImg.src = imageUrl;
+                        }, 500);
+                    }
+                } else {
+                    log('═══════════════════════════════════════', 'error');
+                    log('❌ ERROR: La subida falló', 'error');
+                    log('═══════════════════════════════════════', 'error');
+                    
+                    if (data && data.detail) {
+                        log('💬 Mensaje: ' + data.detail, 'error');
+                    }
+                }
+
+            } catch (error) {
+                log('═══════════════════════════════════════', 'error');
+                log('❌ ERROR CRÍTICO:', 'error');
+                log(error.toString(), 'error');
+                log('═══════════════════════════════════════', 'error');
+                
+                if (error.name === 'TypeError' && error.message.includes('fetch')) {
+                    log('💡 Posible causa: El servidor no está corriendo', 'warning');
+                    log('💡 Verifica que python main.py esté ejecutándose', 'warning');
+                }
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = '📤 Subir Imagen';
+            }
+        }
+
+        // Info al cargar
+        log('✅ Test de subida listo', 'success');
+        log('📝 Instrucciones:', 'info');
+        log('1. Copia tu token JWT desde el navegador', 'info');
+        log('2. Ingresa el ID del siniestro', 'info');
+        log('3. Selecciona una imagen', 'info');
+        log('4. Click en "Subir Imagen"', 'info');
+        log('', 'info');
+        log('💡 Para obtener el token:', 'warning');
+        log('  - Abre tu aplicación en el navegador', 'warning');
+        log('  - Presiona F12 (DevTools)', 'warning');
+        log('  - Ve a Application > Local Storage', 'warning');
+        log('  - Busca la key "token" y copia el valor', 'warning');
+    </script>
+</body>
+</html>

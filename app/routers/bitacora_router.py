@@ -30,10 +30,13 @@ def create_bitacora_router(get_db, get_current_user):
         # Verificar si el usuario tiene nivel de Administrador DB
         if hasattr(current_user, 'nivel'):
             rol = current_user.nivel.NivelUsuario if hasattr(current_user.nivel, 'NivelUsuario') else None
+            nivel_id = current_user.nivel.IdNivelUsuario if hasattr(current_user.nivel, 'IdNivelUsuario') else None
         else:
             rol = None
+            nivel_id = None
         
-        if rol != "Administrador Db":
+        # Verificar por ID (más confiable) o por nombre
+        if nivel_id != 1 and rol not in ["Administrador Db", "Admin"]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Acceso denegado. Solo disponible para Administrador DB"

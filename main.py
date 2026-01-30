@@ -548,9 +548,20 @@ class DashboardCompleto(BaseModel):
 # ========================
 # Utilidades / Seguridad
 # ========================
-ROLE_ADMIN = "ADMIN"
-ROLE_COORD = "COORD"
-ROLE_OPER = "OPER"
+# Constantes de roles del sistema
+ROLE_ADMIN = "ADMIN"  # ID: 1
+ROLE_COORD_ZONA = "COORDINADOR_ZONA"  # ID: 2
+ROLE_MONITORISTA = "MONITORISTA"  # ID: 3
+ROLE_APP = "APP"  # ID: 4
+ROLE_JEFE_CEDIS = "JEFE_CEDIS"  # ID: 5
+ROLE_GERENCIA = "GERENCIA"  # ID: 6
+ROLE_ADMIN_CCTV = "ADMIN_CCTV"  # ID: 7
+ROLE_SUPERVISION_CCTV = "SUPERVISION_CCTV"  # ID: 8
+ROLE_INVITADO = "INVITADO"  # ID: 9
+
+# Alias para compatibilidad con código antiguo
+ROLE_COORD = ROLE_ADMIN_CCTV  # Era Coordinador SG, ahora es Admin CCTV
+ROLE_OPER = ROLE_MONITORISTA  # Era Operador, ahora es Monitorista CCTV
 
 # JWT Configuration
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "tu-clave-secreta-super-segura-cambiar-en-produccion")
@@ -664,17 +675,39 @@ def get_current_user_from_token(credentials: HTTPAuthorizationCredentials = Depe
 
 
 def get_current_user_basic(credentials: HTTPBasicCredentials = Depends(security), db: Session = Depends(get_db)) -> Usuario:
-    """Autenticación con HTTP Basic Auth"""
+    """
+    Autenticación con HTTP Basic Auth
+    Soporta login con:
+    1. IdUsuarios (número de empleado) - PRIORIDAD
+    2. NombreUsuario (nombre completo) - Fallback para compatibilidad
+    """
     username = credentials.username
     password = credentials.password
-    try:
-        user = db.execute(select(Usuario).where(Usuario.NombreUsuario == username)).scalar_one()
-    except NoResultFound:
+    user = None
+    
+    # Intento 1: Buscar por IdUsuarios (si username es un número)
+    if username.isdigit():
+        try:
+            user = db.execute(select(Usuario).where(Usuario.IdUsuarios == int(username))).scalar_one_or_none()
+        except:
+            pass
+    
+    # Intento 2: Buscar por NombreUsuario (fallback)
+    if user is None:
+        try:
+            user = db.execute(select(Usuario).where(Usuario.NombreUsuario == username)).scalar_one_or_none()
+        except:
+            pass
+    
+    # Si no se encontró el usuario
+    if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas")
 
+    # Verificar estatus
     if user.Estatus != 1:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario inactivo")
 
+    # Verificar contraseña
     if not Matches_Contraseña(password, user.Contrasena):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas")
 
@@ -710,14 +743,65 @@ def get_current_user(
 
 
 def get_role(user: Usuario) -> str:
-    # Primero por Id, luego por texto descriptivo
+    """
+    Obtener el rol del usuario basado en su nivel
+    
+    Mapeo de roles:
+    1 - Admin (Administrador DB)
+    2 - Coordinador de Zona (Sin permisos aún)
+    3 - Monitorista CCTV (Operador)
+    4 - App (Sin permisos aún)
+    5 - Jefe Cedis (Sin permisos aún)
+    6 - Gerencia (Solo lectura)
+    7 - Admin CCTV (Coordinador SG)
+    8 - Supervisión CCTV (Igual que Admin CCTV)
+    9 - Invitado (Solo lectura)
+    """
     lvl = getattr(user.nivel, "IdNivelUsuario", None)
     name = (getattr(user.nivel, "NivelUsuario", "") or "").lower()
-    if lvl == 1 or "admin" in name:
+    
+    # Mapeo por ID de nivel
+    if lvl == 1:
         return ROLE_ADMIN
-    if lvl == 2 or "coordin" in name:
-        return ROLE_COORD
-    return ROLE_OPER
+    elif lvl == 2:
+        return ROLE_COORD_ZONA
+    elif lvl == 3:
+        return ROLE_MONITORISTA
+    elif lvl == 4:
+        return ROLE_APP
+    elif lvl == 5:
+        return ROLE_JEFE_CEDIS
+    elif lvl == 6:
+        return ROLE_GERENCIA
+    elif lvl == 7:
+        return ROLE_ADMIN_CCTV
+    elif lvl == 8:
+        return ROLE_SUPERVISION_CCTV
+    elif lvl == 9:
+        return ROLE_INVITADO
+    
+    # Fallback por nombre (compatibilidad)
+    if "admin" in name and "cctv" not in name:
+        return ROLE_ADMIN
+    if "coordinador" in name and "zona" in name:
+        return ROLE_COORD_ZONA
+    if "monitorista" in name or "operador" in name:
+        return ROLE_MONITORISTA
+    if "app" in name:
+        return ROLE_APP
+    if "jefe" in name or "cedis" in name:
+        return ROLE_JEFE_CEDIS
+    if "gerencia" in name:
+        return ROLE_GERENCIA
+    if "admin" in name and "cctv" in name:
+        return ROLE_ADMIN_CCTV
+    if "supervi" in name and "cctv" in name:
+        return ROLE_SUPERVISION_CCTV
+    if "invitado" in name:
+        return ROLE_INVITADO
+    
+    # Por defecto, rol más restrictivo
+    return ROLE_INVITADO
 
 
 def require_role(user: Usuario, allowed: List[str]):
@@ -2018,9 +2102,8 @@ def editar_siniestro(
     if not s:
         raise HTTPException(404, detail="Siniestro no encontrado")
 
-    role = get_role(user)
-    if role == ROLE_OPER:
-        raise HTTPException(403, detail="Operador no puede modificar siniestros")
+    # Todos los usuarios autenticados pueden editar (Admin, Admin CCTV, Supervisión CCTV, Monitorista)
+    # Solo se restringe eliminación
 
     # Validaciones de FK según campos presentes
     validate_foreign_keys(db, payload)
@@ -2440,8 +2523,8 @@ def eliminar_siniestro(
     db: Session = Depends(get_db),
     user: Usuario = Depends(get_current_user),
 ):
-    # Permisos: Administradores y Coordinadores
-    require_role(user, [ROLE_ADMIN, ROLE_COORD])
+    # Permisos: SOLO Administradores (ID: 1)
+    require_role(user, [ROLE_ADMIN])
     
     print(f"🗑️ Admin {user.NombreUsuario} eliminando siniestro {idSiniestro}")
 
@@ -2597,7 +2680,8 @@ def eliminar_perdida(
     db: Session = Depends(get_db),
     user: Usuario = Depends(get_current_user),
 ):
-    require_role(user, [ROLE_ADMIN, ROLE_COORD])
+    # Permisos: SOLO Administradores (ID: 1)
+    require_role(user, [ROLE_ADMIN])
     
     detalle = db.execute(select(SiniestroDetalle).where(
         and_(SiniestroDetalle.IdSiniestros == idSiniestro, 
@@ -2634,7 +2718,8 @@ def eliminar_implicado(
     db: Session = Depends(get_db),
     user: Usuario = Depends(get_current_user),
 ):
-    require_role(user, [ROLE_ADMIN, ROLE_COORD])
+    # Permisos: SOLO Administradores (ID: 1)
+    require_role(user, [ROLE_ADMIN])
     
     implicado = db.execute(select(Implicado).where(
         and_(Implicado.IdSiniestros == idSiniestro, 
@@ -3869,33 +3954,51 @@ async def subir_foto_boletin(
     """
     Subir foto para un siniestro y almacenarla en Boletin/imagenesSiniestros/{idSiniestro}.
     """
+    print(f"\n{'='*60}")
+    print(f"📤 SUBIDA DE FOTO - Siniestro #{idSiniestro}")
+    print(f"{'='*60}")
+    print(f"📁 Archivo: {file.filename}")
+    print(f"📏 Content-Type: {file.content_type}")
+    print(f"👤 Usuario: {user.NombreUsuario} (ID: {user.IdUsuarios})")
+    
     try:
         require_role(user, [ROLE_ADMIN, ROLE_COORD, ROLE_OPER])
         
         # Verificar que el siniestro existe
         s = db.get(Siniestro, idSiniestro)
         if not s:
+            print(f"❌ Siniestro #{idSiniestro} no encontrado")
             raise HTTPException(status_code=404, detail="Siniestro no encontrado")
+        
+        tipo_siniestro_nombre = s.tipo.Cuenta if s.tipo else "Desconocido"
+        print(f"✅ Siniestro encontrado - Tipo: {tipo_siniestro_nombre}")
         
         # Leer contenido del archivo
         contenido = await file.read()
+        print(f"📊 Bytes leídos: {len(contenido)}")
         
         # Crear ruta de almacenamiento
         from pathlib import Path
         base_path = Path(__file__).parent / "Boletin" / "imagenesSiniestros" / str(idSiniestro)
         base_path.mkdir(parents=True, exist_ok=True)
+        print(f"📂 Directorio creado/verificado: {base_path}")
         
         # Generar nombre de archivo
         extension = Path(file.filename).suffix
         nombre_archivo = f"{idSiniestro}{extension}"
         ruta_completa = base_path / nombre_archivo
         
+        print(f"💾 Guardando en: {ruta_completa}")
+        
         # Guardar archivo
         with open(ruta_completa, "wb") as f:
             f.write(contenido)
         
+        print(f"✅ Archivo guardado exitosamente")
+        
         # Ruta relativa para almacenar en BD
         ruta_relativa = f"Boletin/imagenesSiniestros/{idSiniestro}/{nombre_archivo}"
+        print(f"🗄️ Ruta relativa para BD: {ruta_relativa}")
         
         # Actualizar o crear boletín con ruta de foto
         boletin_existente = db.execute(
@@ -3903,8 +4006,10 @@ async def subir_foto_boletin(
         ).scalar_one_or_none()
         
         if boletin_existente:
+            print(f"📝 Actualizando boletín existente (ID: {boletin_existente.idBoletin})")
             boletin_existente.RutaFoto = ruta_relativa
         else:
+            print(f"🆕 Creando nuevo registro de boletín")
             nuevo_boletin = Boletin(
                 IdSiniestro=idSiniestro,
                 RutaFoto=ruta_relativa
@@ -3912,6 +4017,7 @@ async def subir_foto_boletin(
             db.add(nuevo_boletin)
         
         db.commit()
+        print(f"✅ Cambios guardados en base de datos")
         
         # Registrar en bitácora
         try:
@@ -3925,20 +4031,27 @@ async def subir_foto_boletin(
                 id_registro=str(idSiniestro),
                 datos_nuevos={"rutaFoto": ruta_relativa, "nombreArchivo": nombre_archivo}
             )
+            print(f"✅ Bitácora registrada")
         except Exception as e:
-            print(f"Error al registrar en bitácora: {str(e)}")
+            print(f"⚠️ Error al registrar en bitácora: {str(e)}")
         
-        return {
+        resultado = {
             "estatus": True,
             "mensaje": "Foto subida exitosamente",
             "rutaFoto": ruta_relativa,
             "nombreArchivo": nombre_archivo
         }
+        print(f"📤 Respuesta: {resultado}")
+        print(f"{'='*60}\n")
+        
+        return resultado
         
     except HTTPException:
         raise
     except Exception as e:
-        print(f"❌ Error subiendo foto: {e}")
+        print(f"❌ ERROR CRÍTICO: {e}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Error al guardar foto: {str(e)}")
 
 

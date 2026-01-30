@@ -1,170 +1,193 @@
-# Sistema de Gestión de Siniestros
+# 🔒 Sistema de Gestión de Siniestros
 
-Un sistema completo de gestión y análisis de siniestros desarrollado con FastAPI (backend) y Next.js (frontend).
+Sistema web para la gestión integral de siniestros de seguridad, desarrollado con FastAPI y Next.js.
 
-## 🚀 Características Principales
+## 📋 Características Principales
 
-- **🔐 Sistema de Autenticación**: Login con usuarios y roles
-- **📊 Dashboard Principal**: Vista general con estadísticas en tiempo real
-- **📝 Gestión de Siniestros**: CRUD completo de siniestros con detalles e implicados
-- **🏢 Gestión de Sucursales**: Administración de sucursales con estadísticas
-- **📈 Estadísticas Detalladas**: Análisis por tipo, sucursal y estados
-- **🎨 Interfaz Moderna**: UI responsive con Tailwind CSS
+- ✅ Gestión completa de siniestros (CRUD)
+- ✅ Sistema de autenticación JWT
+- ✅ Generación automática de boletines
+- ✅ Filtros avanzados (tipo, fecha, zona, sucursal)
+- ✅ Gestión de pérdidas e implicados
+- ✅ Integración con Google Drive
+- ✅ Bitácora de cambios
+- ✅ Exportación de datos
 
-## 🛠️ Tecnologías Utilizadas
+## 🚀 Inicio Rápido
 
-### Backend
-- **FastAPI** - Framework web moderno para Python
-- **SQLAlchemy** - ORM para base de datos
-- **MySQL/SQLite** - Base de datos
-- **Uvicorn** - Servidor ASGI
-- **HTTP Basic Auth** - Autenticación
+### Requisitos Previos
 
-### Frontend
-- **Next.js 15.5.4** - Framework de React
-- **React 19** - Librería de UI
-- **TypeScript** - Tipado estático
-- **Tailwind CSS 4** - Framework de CSS
-- **Axios** - Cliente HTTP
-- **React Icons** - Iconografía
+- Python 3.11+
+- Node.js 18+
+- SQL Server
+- Git
 
-## 📋 Requisitos Previos
+### Instalación
 
-- Python 3.8+
-- Node.js 16+
-- npm o yarn
-- MySQL (opcional, usa SQLite por defecto)
+1. **Clonar el repositorio**
+   ```bash
+   git clone https://github.com/Loth-Lorien/siniestrosLocal.git
+   cd siniestrosLocal
+   ```
 
-## 🔧 Instalación y Configuración
+2. **Configurar Backend (FastAPI)**
+   ```bash
+   # Crear entorno virtual
+   python -m venv .venv
+   .venv\Scripts\Activate.ps1
 
-### 1. Clonar el repositorio
-```bash
-git clone <tu-repositorio>
-cd SiniestrosApi
-```
+   # Instalar dependencias
+   pip install -r requirements.txt
 
-### 2. Configurar Backend
-```bash
-# Crear entorno virtual
-python -m venv .venv
+   # Configurar .env
+   # Copiar .env.example y configurar las variables
+   ```
 
-# Activar entorno virtual (Windows)
-.\.venv\Scripts\Activate.ps1
+3. **Configurar Frontend (Next.js)**
+   ```bash
+   cd front
+   npm install
+   ```
 
-# Instalar dependencias
-pip install fastapi uvicorn sqlalchemy pymysql python-multipart
+4. **Iniciar Servicios**
+   ```powershell
+   # Opción 1: Script automático
+   .\reiniciar_servicios.ps1
 
-# Ejecutar servidor
-python -m uvicorn main:app --reload --port 8000
-```
+   # Opción 2: Manual
+   # Terminal 1 - Backend
+   uvicorn main:app --reload --port 8000
 
-### 3. Configurar Frontend
-```bash
-# Navegar a la carpeta del frontend
-cd front
+   # Terminal 2 - Frontend
+   cd front
+   npm run dev
+   ```
 
-# Instalar dependencias
-npm install
-
-# Ejecutar servidor de desarrollo
-npm run dev
-```
-
-## 🚀 Uso
-
-1. **Backend**: Accede a `http://localhost:8000` para la API
-   - Documentación automática: `http://localhost:8000/docs`
-
-2. **Frontend**: Accede a `http://localhost:3001` para la interfaz web
-   - Login con credenciales: `admin` / `admin123`
+5. **Acceder a la aplicación**
+   - Frontend: http://localhost:3000
+   - Backend API: http://localhost:8000
+   - Documentación API: http://localhost:8000/docs
 
 ## 📁 Estructura del Proyecto
 
 ```
-SiniestrosApi/
-├── main.py                 # Aplicación principal FastAPI
-├── requirements.txt        # Dependencias Python
-├── .gitignore             # Archivos ignorados por Git
-├── README.md              # Documentación
-├── front/                 # Aplicación Next.js
-│   ├── src/
-│   │   ├── app/          # Páginas de la aplicación
-│   │   ├── components/   # Componentes reutilizables
-│   │   └── contexts/     # Contextos de React
-│   ├── package.json      # Dependencias Node.js
-│   └── tailwind.config.js # Configuración Tailwind
-└── .venv/                # Entorno virtual Python
+SiniestrosAPI/
+├── app/                    # Backend FastAPI
+│   ├── routers/           # Endpoints API
+│   ├── schemas/           # Modelos Pydantic
+│   ├── services/          # Lógica de negocio
+│   └── models*.py         # Modelos SQLAlchemy
+├── front/                 # Frontend Next.js
+│   └── src/
+│       ├── app/          # Páginas
+│       ├── components/   # Componentes React
+│       └── contexts/     # Contextos globales
+├── documentacion/         # 📚 Documentación del proyecto
+├── Boletin/              # Plantillas de boletines
+└── main.py               # Punto de entrada FastAPI
 ```
 
-## 📊 Funcionalidades
+## 📚 Documentación
 
-### Dashboard Principal
-- Estadísticas generales en tiempo real
-- Métricas de siniestros (total, frustrados, consumados)
-- Montos de pérdidas y recuperación
-- Lista de siniestros recientes
+Toda la documentación del proyecto está organizada en la carpeta `documentacion/`:
+
+- **[📖 Índice de Documentación](./documentacion/INDEX.md)** - Guía completa de la documentación
+- **[📘 Documentación Principal](./documentacion/README.md)** - Guía detallada del proyecto
+- **[📅 Filtro de Fechas](./documentacion/FILTRO_FECHAS_README.md)** - Feature de filtros
+- **[🏭 Producción](./documentacion/LIMPIEZA_PRODUCCION.md)** - Preparación para producción
+
+## 🔧 Tecnologías
+
+### Backend
+- FastAPI 0.110+
+- SQLAlchemy 2.0+
+- PyJWT
+- Pillow (procesamiento de imágenes)
+
+### Frontend
+- Next.js 14+
+- React 18+
+- TypeScript
+- Tailwind CSS
+- React Icons
+
+### Base de Datos
+- SQL Server
+
+## 🔐 Autenticación
+
+El sistema utiliza JWT (JSON Web Tokens) para la autenticación:
+
+1. Login con usuario y contraseña
+2. Recepción de access_token y refresh_token
+3. Tokens en localStorage con caducidad automática
+4. Refresh automático de tokens
+
+## 📊 Funcionalidades Principales
 
 ### Gestión de Siniestros
-- Listado completo con filtros dinámicos
-- Vista detallada con información completa
-- Estados: Frustrado/Consumado, Contemplar
-- Información de sucursal y usuario
+- Crear, editar, eliminar siniestros
+- Filtros avanzados (fecha, tipo, zona, estado)
+- Adjuntar pérdidas e implicados
+- Marcar como frustrado/consumado
+- Enlaces a Google Drive
 
-### Análisis por Sucursales
-- Vista consolidada de todas las sucursales
-- Estadísticas por sucursal
-- Información de gerentes y contacto
-- Métricas de recuperación
+### Boletines
+- Generación automática de boletines en formato PNG
+- Plantillas por tipo de siniestro
+- Carga de fotos
+- Descripción personalizada
 
-### Estadísticas Avanzadas
-- Distribución por tipo de siniestro
-- Análisis por estados (frustrados/consumados)
-- Porcentajes de recuperación
-- Visualización con barras de progreso
+### Bitácora
+- Registro automático de cambios
+- Historial completo de modificaciones
+- Información de usuario y timestamp
 
-## 🔐 Sistema de Autenticación
+## 🛠️ Scripts Útiles
 
-El sistema utiliza HTTP Basic Authentication con los siguientes usuarios por defecto:
+```powershell
+# Reiniciar servicios
+.\reiniciar_servicios.ps1
 
-- **admin** / **admin123** (Administrador)
-- **operador** / **operador123** (Operador)
+# Configurar firewall
+.\configurar_firewall.ps1
 
-## 🌐 API Endpoints
+# Analizar bases de datos
+.\analizar_bds.ps1
 
-### Autenticación
-- `GET /protected` - Verificar autenticación
-- `GET /me` - Obtener información del usuario actual
+# Tests
+python -m pytest
+```
 
-### Siniestros
-- `GET /siniestros` - Listar siniestros
-- `GET /siniestros/{id}` - Obtener siniestro específico
-- `POST /siniestros` - Crear nuevo siniestro
-- `PUT /siniestros/{id}` - Actualizar siniestro
+## 📝 Variables de Entorno
 
-### Estadísticas
-- `GET /estadisticas/generales` - Estadísticas generales
-- `GET /estadisticas/por-tipo` - Estadísticas por tipo
-- `GET /estadisticas/por-tipo-perdida` - Estadísticas de pérdidas
+Crear un archivo `.env` en la raíz con:
 
-### Sucursales
-- `GET /vista_sucursales` - Información de sucursales con estadísticas
+```env
+DATABASE_URL=mssql+pyodbc://usuario:password@servidor/SCISP?driver=ODBC+Driver+17+for+SQL+Server
+SECRET_KEY=tu_clave_secreta_jwt
+ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=30
+```
 
-## 🤝 Contribuir
+## 🤝 Contribución
 
 1. Fork el proyecto
-2. Crea una rama para tu funcionalidad (`git checkout -b feature/nueva-funcionalidad`)
-3. Commit tus cambios (`git commit -am 'Agregar nueva funcionalidad'`)
-4. Push a la rama (`git push origin feature/nueva-funcionalidad`)
-5. Crea un Pull Request
+2. Crea una rama (`git checkout -b feature/nueva-caracteristica`)
+3. Commit tus cambios (`git commit -m 'Agregar nueva característica'`)
+4. Push a la rama (`git push origin feature/nueva-caracteristica`)
+5. Abre un Pull Request
 
-## 📝 Licencia
+## 📄 Licencia
 
-Este proyecto está bajo la Licencia MIT - ver el archivo [LICENSE](LICENSE) para detalles.
+Este proyecto es privado y confidencial.
 
-## 👨‍💻 Desarrollado por
+## 👥 Equipo
 
-Sistema desarrollado como proyecto académico para la gestión integral de siniestros bancarios.
+Desarrollado para la gestión de siniestros de seguridad.
 
 ---
 
-**Nota**: Este es un proyecto educativo. Para uso en producción, se recomienda implementar medidas adicionales de seguridad y optimización.
+**Última actualización**: 27 de enero de 2026
+
+Para más información, consulta la [documentación completa](./documentacion/INDEX.md).
